@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Terrain textures with layers above the labels</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.css">
+    <style>
+        html, body { margin: 0; height: 100%; }
+        body { display: flex; flex-direction: column; font: 13px sans-serif; }
+        #bar { padding: 4px; }
+        #maps { flex: 1; display: flex; gap: 2px; }
+        #maps > div { flex: 1; }
+        .caption { position: absolute; z-index: 1; top: 8px; left: 8px; padding: 3px 7px; border-radius: 3px; background: #fff; font-weight: 600; }
+    </style>
+</head>
+<body>
+<div id="bar">
+    <select id="scenario">
+        <option value="6">Six overlays, each a fill, a line and a label</option>
+        <option value="3">Three overlays</option>
+        <option value="0">No overlays</option>
+    </select>
+    <button id="reset">Reset both</button>
+    Left: 6.20.0. Right: this PR. Each map shows how many terrain textures it holds.
+</div>
+<div id="maps">
+    <div id="before"></div>
+    <div id="after"></div>
+</div>
+<script type="module">
+    import * as before from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
+    import * as after from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@fca83f24219d3f7a0d85aa32aba07f8c717f34be/maplibre-gl.mjs';
+
+    const center = [7.7491, 46.0207];
+    const start = {center, zoom: 13, pitch: 75, bearing: -140};
+    const select = document.getElementById('scenario');
+
+    function square(i) {
+        const lng = center[0] + (i % 3 - 1) * 0.006;
+        const lat = center[1] + (Math.floor(i / 3) - 0.5) * 0.005;
+        const d = 0.0012;
+        return {type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [[[lng - d * 1.4, lat - d], [lng + d * 1.4, lat - d], [lng + d * 1.4, lat + d], [lng - d * 1.4, lat + d], [lng - d * 1.4, lat - d]]]}};
+    }
+
+    function setAreas(map) {
+        if (!map.isStyleLoaded()) return;
+        for (let i = 0; i < 6; i++) {
+            for (const layer of ['label', 'line', 'fill']) {
+                if (map.getLayer(`area-${i}-${layer}`)) map.removeLayer(`area-${i}-${layer}`);
+            }
+            if (map.getSource(`area-${i}`)) map.removeSource(`area-${i}`);
+        }
+        for (let i = 0; i < Number(select.value); i++) {
+            map.addSource(`area-${i}`, {type: 'geojson', data: square(i)});
+            map.addLayer({id: `area-${i}-fill`, type: 'fill', source: `area-${i}`, paint: {'fill-color': '#e33', 'fill-opacity': 0.5}});
+            map.addLayer({id: `area-${i}-line`, type: 'line', source: `area-${i}`, paint: {'line-color': '#fff', 'line-width': 2}});
+            map.addLayer({id: `area-${i}-label`, type: 'symbol', source: `area-${i}`, layout: {'text-field': `Area ${i + 1}`, 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true}, paint: {'text-color': '#fff', 'text-halo-color': '#000', 'text-halo-width': 1}});
+        }
+    }
+
+    function caption(map) {
+        const element = document.createElement('div');
+        element.className = 'caption';
+        map.getContainer().append(element);
+        map.on('render', () => {
+            const renderToTexture = map.painter.renderToTexture;
+            if (!renderToTexture) return;
+            const tiles = map.terrain.tileManager.getRenderableTiles();
+            const textures = tiles.reduce((count, tile) => count + tile.rttObjects.filter(Boolean).length, 0) + map.painter._rttObjectRecyclePool.length;
+            const megabytes = textures * renderToTexture.rttSize ** 2 * 4 * 4 / 3 / 1e6;
+            element.textContent = `${textures} terrain textures, ${Math.round(megabytes).toLocaleString('en')} MB`;
+        });
+    }
+
+    const style = await (await fetch('https://tiles.openfreemap.org/styles/liberty')).json();
+    style.sources.satellite = {
+        type: 'raster',
+        tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'],
+        tileSize: 256,
+        maxzoom: 15,
+        attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX'
+    };
+    style.sources.terrain = {type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json'};
+    style.terrain = {source: 'terrain', exaggeration: 1};
+    style.layers = [
+        {id: 'satellite', type: 'raster', source: 'satellite'},
+        ...style.layers.filter((layer) => layer.type === 'symbol' || layer.id.startsWith('boundary'))
+    ];
+
+    const maps = [[before, 'before'], [after, 'after']].map(([maplibregl, container]) => {
+        const map = new maplibregl.Map({
+            container,
+            style,
+            maxPitch: 85,
+            ...start
+        });
+        map.on('load', () => setAreas(map));
+        caption(map);
+        return map;
+    });
+    let syncing = false;
+    for (const [from, to] of [[maps[0], maps[1]], [maps[1], maps[0]]]) {
+        from.on('move', () => {
+            if (syncing) return;
+            syncing = true;
+            to.jumpTo({center: from.getCenter(), zoom: from.getZoom(), bearing: from.getBearing(), pitch: from.getPitch()});
+            syncing = false;
+        });
+    }
+    window.maps = maps;
+
+    select.addEventListener('change', () => {
+        for (const map of maps) setAreas(map);
+    });
+    document.getElementById('reset').addEventListener('click', () => maps[0].jumpTo(start));
+</script>
+</body>
+</html>
