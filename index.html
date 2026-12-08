@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <link rel="icon" href="data:,">
+    <title>Globe fog without terrain</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.css">
+    <style>
+        html, body { margin: 0; height: 100%; }
+        body { display: flex; flex-direction: column; font: 13px sans-serif; }
+        #bar { padding: 4px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        #bar label { display: inline-flex; align-items: center; gap: 4px; }
+        #bar input[type="range"] { width: 80px; }
+        #maps { flex: 1; display: flex; gap: 2px; }
+        #maps > div { flex: 1; background: #091326; }
+    </style>
+</head>
+<body>
+<div id="bar">
+    <select id="scenario">
+        <option value="globe">Globe horizon (z6.2)</option>
+        <option value="transition">Zoom 11-12 transition (z11.8)</option>
+        <option value="buildings">Vertical perspective (3D + roll)</option>
+    </select>
+    <button id="reset">Reset both</button>
+    <label>fog-ground-blend <input id="fogGroundBlend" type="range" min="0" max="1" step="0.05" value="0.5"><span id="fogGroundBlendVal">0.50</span></label>
+    <label>horizon-fog-blend <input id="horizonFogBlend" type="range" min="0" max="1" step="0.05" value="0.5"><span id="horizonFogBlendVal">0.50</span></label>
+    <label>atmosphere-blend <input id="atmosphereBlend" type="range" min="0" max="1" step="0.05" value="0.8"><span id="atmosphereBlendVal">0.80</span></label>
+    <span>Left - 6.21.0 / Right - This PR</span>
+</div>
+<div id="maps">
+    <div id="before"></div>
+    <div id="after"></div>
+</div>
+<script type="module">
+    import * as beforeLib from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
+    import * as afterLib from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@eaf0b9f2ff25c27258fc4edeab13b5d3be77802c/maplibre-gl.mjs';
+
+    const fiordSky = {
+        'sky-color': '#18345c',
+        'sky-horizon-blend': 0.5,
+        'horizon-color': '#b8d0e8',
+        'horizon-fog-blend': 0.5,
+        'fog-color': '#b8d0e8',
+        'fog-ground-blend': 0.5,
+        'atmosphere-blend': 0.8
+    };
+
+    const warmSky = {
+        'sky-color': '#3f6394',
+        'sky-horizon-blend': 0.5,
+        'horizon-color': '#f2c9a0',
+        'horizon-fog-blend': 0.5,
+        'fog-color': '#e8b98c',
+        'fog-ground-blend': 0.5,
+        'atmosphere-blend': 0.0
+    };
+
+    const scenarios = {
+        globe: {
+            style: 'https://tiles.openfreemap.org/styles/fiord',
+            proj: 'globe',
+            sky: fiordSky,
+            camera: {center: [-74.02, 40.70], zoom: 6.2, pitch: 82, bearing: -25, roll: 0}
+        },
+        transition: {
+            style: 'https://tiles.openfreemap.org/styles/fiord',
+            proj: 'globe',
+            sky: fiordSky,
+            camera: {center: [-74.02, 40.70], zoom: 11.8, pitch: 82, bearing: -25, roll: 0}
+        },
+        buildings: {
+            style: 'https://tiles.openfreemap.org/styles/liberty',
+            proj: 'vertical-perspective',
+            sky: warmSky,
+            camera: {center: [-74.002, 40.705], zoom: 14.1, pitch: 85, bearing: -35, roll: -25}
+        }
+    };
+
+    const select = document.getElementById('scenario');
+    const fogGroundInput = document.getElementById('fogGroundBlend');
+    const horizonFogInput = document.getElementById('horizonFogBlend');
+    const atmosphereInput = document.getElementById('atmosphereBlend');
+    const fogGroundVal = document.getElementById('fogGroundBlendVal');
+    const horizonFogVal = document.getElementById('horizonFogBlendVal');
+    const atmosphereVal = document.getElementById('atmosphereBlendVal');
+    let maps = [];
+
+    function syncSliderLabels() {
+        fogGroundVal.textContent = Number(fogGroundInput.value).toFixed(2);
+        horizonFogVal.textContent = Number(horizonFogInput.value).toFixed(2);
+        atmosphereVal.textContent = Number(atmosphereInput.value).toFixed(2);
+    }
+
+    function setSlidersFromSky(sky) {
+        fogGroundInput.value = String(sky['fog-ground-blend']);
+        horizonFogInput.value = String(sky['horizon-fog-blend']);
+        atmosphereInput.value = String(sky['atmosphere-blend']);
+        syncSliderLabels();
+    }
+
+    function currentSky() {
+        return {
+            ...scenarios[select.value].sky,
+            'fog-ground-blend': Number(fogGroundInput.value),
+            'horizon-fog-blend': Number(horizonFogInput.value),
+            'atmosphere-blend': Number(atmosphereInput.value)
+        };
+    }
+
+    function applySky() {
+        syncSliderLabels();
+        const sky = currentSky();
+        for (const map of maps) {
+            if (map.isStyleLoaded()) map.setSky(sky);
+        }
+    }
+
+    function load() {
+        for (const map of maps) map.remove();
+        const s = scenarios[select.value];
+        setSlidersFromSky(s.sky);
+        maps = [['before', beforeLib], ['after', afterLib]].map(([container, lib]) => {
+            const map = new lib.Map({
+                container,
+                style: s.style,
+                ...s.camera,
+                maxPitch: 85,
+                fadeDuration: 0
+            });
+            map.on('style.load', () => {
+                map.setProjection({type: s.proj});
+                map.setSky(currentSky());
+            });
+            return map;
+        });
+
+        let syncing = false;
+        for (const [from, to] of [[maps[0], maps[1]], [maps[1], maps[0]]]) {
+            from.on('move', () => {
+                if (syncing) return;
+                syncing = true;
+                to.jumpTo({
+                    center: from.getCenter(),
+                    zoom: from.getZoom(),
+                    bearing: from.getBearing(),
+                    pitch: from.getPitch(),
+                    roll: from.getRoll()
+                });
+                syncing = false;
+            });
+        }
+        window.maps = maps;
+    }
+
+    select.addEventListener('change', load);
+    for (const input of [fogGroundInput, horizonFogInput, atmosphereInput]) {
+        input.addEventListener('input', applySky);
+    }
+    document.getElementById('reset').addEventListener('click', () => {
+        const s = scenarios[select.value];
+        setSlidersFromSky(s.sky);
+        applySky();
+        for (const map of maps) map.jumpTo(s.camera);
+    });
+    load();
+</script>
+</body>
+</html>
