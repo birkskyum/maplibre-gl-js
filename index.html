@@ -8,25 +8,36 @@
     <style>
         html, body { margin: 0; height: 100%; }
         body { display: flex; flex-direction: column; font: 13px sans-serif; }
-        #bar { padding: 4px 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        #bar { padding: 4px 6px; display: flex; flex-direction: column; gap: 4px; }
+        #bar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         #bar label { display: inline-flex; align-items: center; gap: 4px; }
         #bar input[type="range"] { width: 80px; }
+        #bar input[type="color"] { width: 24px; height: 20px; padding: 0; border: 1px solid #999; }
         #maps { flex: 1; display: flex; gap: 2px; }
         #maps > div { flex: 1; background: #091326; }
     </style>
 </head>
 <body>
 <div id="bar">
-    <select id="scenario">
-        <option value="globe">Globe horizon (z6.2)</option>
-        <option value="transition">Zoom 11-12 transition (z11.8)</option>
-        <option value="buildings">Vertical perspective (3D + roll)</option>
-    </select>
-    <button id="reset">Reset both</button>
-    <label>fog-ground-blend <input id="fogGroundBlend" type="range" min="0" max="1" step="0.05" value="0.5"><span id="fogGroundBlendVal">0.50</span></label>
-    <label>horizon-fog-blend <input id="horizonFogBlend" type="range" min="0" max="1" step="0.05" value="0.5"><span id="horizonFogBlendVal">0.50</span></label>
-    <label>atmosphere-blend <input id="atmosphereBlend" type="range" min="0" max="1" step="0.05" value="0.8"><span id="atmosphereBlendVal">0.80</span></label>
-    <span>Left - 6.21.0 / Right - This PR</span>
+    <div class="row">
+        <select id="scenario">
+            <option value="globe">Globe horizon (z8)</option>
+            <option value="transition">Zoom 11-12 transition (z11.8)</option>
+            <option value="buildings">Vertical perspective (3D + roll)</option>
+        </select>
+        <button id="reset">Reset both</button>
+        <span>Left - 6.21.0 / Right - This PR</span>
+    </div>
+    <div class="row">
+        <label>fog <input id="fogColor" type="color"></label>
+        <label>horizon <input id="horizonColor" type="color"></label>
+        <label>sky <input id="skyColor" type="color"></label>
+    </div>
+    <div class="row">
+        <label>fog-ground-blend <input id="fogGroundBlend" type="range" min="0" max="1" step="0.05"><span id="fogGroundBlendVal"></span></label>
+        <label>horizon-fog-blend <input id="horizonFogBlend" type="range" min="0" max="1" step="0.05"><span id="horizonFogBlendVal"></span></label>
+        <label>sky-horizon-blend <input id="skyHorizonBlend" type="range" min="0" max="1" step="0.05"><span id="skyHorizonBlendVal"></span></label>
+    </div>
 </div>
 <div id="maps">
     <div id="before"></div>
@@ -39,20 +50,20 @@
     const fiordSky = {
         'sky-color': '#18345c',
         'sky-horizon-blend': 0.5,
-        'horizon-color': '#b8d0e8',
+        'horizon-color': '#f5c184',
         'horizon-fog-blend': 0.5,
-        'fog-color': '#b8d0e8',
-        'fog-ground-blend': 0.5,
+        'fog-color': '#8ec5f0',
+        'fog-ground-blend': 0.25,
         'atmosphere-blend': 0.8
     };
 
     const warmSky = {
-        'sky-color': '#3f6394',
+        'sky-color': '#285494',
         'sky-horizon-blend': 0.5,
-        'horizon-color': '#f2c9a0',
+        'horizon-color': '#f5b97a',
         'horizon-fog-blend': 0.5,
-        'fog-color': '#e8b98c',
-        'fog-ground-blend': 0.5,
+        'fog-color': '#7aa7d6',
+        'fog-ground-blend': 0.25,
         'atmosphere-blend': 0.0
     };
 
@@ -61,7 +72,7 @@
             style: 'https://tiles.openfreemap.org/styles/fiord',
             proj: 'globe',
             sky: fiordSky,
-            camera: {center: [-74.02, 40.70], zoom: 6.2, pitch: 82, bearing: -25, roll: 0}
+            camera: {center: [-74.02, 40.70], zoom: 8, pitch: 82, bearing: -25, roll: 0}
         },
         transition: {
             style: 'https://tiles.openfreemap.org/styles/fiord',
@@ -78,33 +89,43 @@
     };
 
     const select = document.getElementById('scenario');
-    const fogGroundInput = document.getElementById('fogGroundBlend');
+    const skyColorInput = document.getElementById('skyColor');
+    const horizonColorInput = document.getElementById('horizonColor');
+    const fogColorInput = document.getElementById('fogColor');
+    const skyHorizonInput = document.getElementById('skyHorizonBlend');
     const horizonFogInput = document.getElementById('horizonFogBlend');
-    const atmosphereInput = document.getElementById('atmosphereBlend');
-    const fogGroundVal = document.getElementById('fogGroundBlendVal');
+    const fogGroundInput = document.getElementById('fogGroundBlend');
+    const skyHorizonVal = document.getElementById('skyHorizonBlendVal');
     const horizonFogVal = document.getElementById('horizonFogBlendVal');
-    const atmosphereVal = document.getElementById('atmosphereBlendVal');
+    const fogGroundVal = document.getElementById('fogGroundBlendVal');
+    const inputs = [skyColorInput, horizonColorInput, fogColorInput, skyHorizonInput, horizonFogInput, fogGroundInput];
     let maps = [];
 
     function syncSliderLabels() {
-        fogGroundVal.textContent = Number(fogGroundInput.value).toFixed(2);
+        skyHorizonVal.textContent = Number(skyHorizonInput.value).toFixed(2);
         horizonFogVal.textContent = Number(horizonFogInput.value).toFixed(2);
-        atmosphereVal.textContent = Number(atmosphereInput.value).toFixed(2);
+        fogGroundVal.textContent = Number(fogGroundInput.value).toFixed(2);
     }
 
-    function setSlidersFromSky(sky) {
-        fogGroundInput.value = String(sky['fog-ground-blend']);
+    function setControlsFromSky(sky) {
+        skyColorInput.value = sky['sky-color'];
+        horizonColorInput.value = sky['horizon-color'];
+        fogColorInput.value = sky['fog-color'];
+        skyHorizonInput.value = String(sky['sky-horizon-blend']);
         horizonFogInput.value = String(sky['horizon-fog-blend']);
-        atmosphereInput.value = String(sky['atmosphere-blend']);
+        fogGroundInput.value = String(sky['fog-ground-blend']);
         syncSliderLabels();
     }
 
     function currentSky() {
         return {
             ...scenarios[select.value].sky,
-            'fog-ground-blend': Number(fogGroundInput.value),
+            'sky-color': skyColorInput.value,
+            'horizon-color': horizonColorInput.value,
+            'fog-color': fogColorInput.value,
+            'sky-horizon-blend': Number(skyHorizonInput.value),
             'horizon-fog-blend': Number(horizonFogInput.value),
-            'atmosphere-blend': Number(atmosphereInput.value)
+            'fog-ground-blend': Number(fogGroundInput.value)
         };
     }
 
@@ -119,7 +140,7 @@
     function load() {
         for (const map of maps) map.remove();
         const s = scenarios[select.value];
-        setSlidersFromSky(s.sky);
+        setControlsFromSky(s.sky);
         maps = [['before', beforeLib], ['after', afterLib]].map(([container, lib]) => {
             const map = new lib.Map({
                 container,
@@ -154,12 +175,10 @@
     }
 
     select.addEventListener('change', load);
-    for (const input of [fogGroundInput, horizonFogInput, atmosphereInput]) {
-        input.addEventListener('input', applySky);
-    }
+    for (const input of inputs) input.addEventListener('input', applySky);
     document.getElementById('reset').addEventListener('click', () => {
         const s = scenarios[select.value];
-        setSlidersFromSky(s.sky);
+        setControlsFromSky(s.sky);
         applySky();
         for (const map of maps) map.jumpTo(s.camera);
     });
