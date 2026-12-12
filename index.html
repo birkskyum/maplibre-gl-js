@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Globe atmosphere</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.css">
+    <style>
+        body { margin: 0; font: 14px sans-serif; }
+        header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px; }
+        main { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+        section { overflow: hidden; }
+        section > div { width: 430px; background: #050814; transform-origin: top left; }
+        footer { padding: 6px; font-size: 12px; }
+        #mobile { display: none; }
+        @media (max-width: 640px) {
+            main { grid-template-columns: 1fr; }
+            #desktop { display: none; }
+            #mobile { display: inline; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <select id="scenario" aria-label="Scene">
+        <option value="himalayas">Himalayas with terrain</option>
+        <option value="plain">Solid beige background</option>
+        <option value="africa">Sunlit globe over Africa</option>
+    </select>
+    <button id="reset">Reset both</button>
+    <label><input id="atmosphere" type="checkbox" checked> Atmosphere</label>
+    <span id="desktop">Left - 6.22.0 / Right - This PR</span>
+    <span id="mobile">Top - 6.22.0 / Bottom - This PR</span>
+</header>
+<main>
+    <section><div id="before"></div></section>
+    <section><div id="after"></div></section>
+</main>
+<footer id="credits">© <a href="https://mapterhorn.com/">Mapterhorn</a> | <a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></footer>
+<script type="module">
+    import {Map as Before} from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.mjs';
+    import {Map as After} from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@5c3e50b89a9a939361d3cae9bdce030d32ee8ed6/maplibre-gl.mjs';
+
+    const scenario = document.getElementById('scenario');
+    const atmosphere = document.getElementById('atmosphere');
+    const maps = [];
+    const tiles = 'https://raw.githubusercontent.com/maplibre/maplibre-gl-js/4e82fecadc9def6778193a6d419cb1417ded2aa3/test/integration/assets/tiles/{z}-{x}-{y}.satellite.png';
+
+    function sky() {
+        return {'atmosphere-blend': atmosphere.checked ? 1 : 0, 'fog-ground-blend': 1};
+    }
+
+    function style() {
+        if (scenario.value === 'himalayas') return 'https://tiles.openfreemap.org/styles/liberty';
+        const satellite = scenario.value === 'africa';
+        return {
+            version: 8,
+            projection: {type: 'globe'},
+            sky: sky(),
+            ...(satellite ? {light: {anchor: 'map', position: [1.5, 0, 180]}} : {}),
+            sources: satellite ? {earth: {type: 'raster', tiles: [tiles], tileSize: 256, minzoom: 1, maxzoom: 1}} : {},
+            layers: [satellite ?
+                {id: 'earth', type: 'raster', source: 'earth', paint: {'raster-fade-duration': 0}} :
+                {id: 'ground', type: 'background', paint: {'background-color': '#eadfca'}}]
+        };
+    }
+
+    function fit() {
+        const height = scenario.value === 'africa' ? 340 : 270;
+        for (const section of document.querySelectorAll('section')) {
+            const scale = section.clientWidth / 430;
+            section.style.height = Math.round(height * scale) + 'px';
+            section.firstElementChild.style.height = height + 'px';
+            section.firstElementChild.style.transform = 'scale(' + scale + ')';
+        }
+    }
+
+    function load() {
+        for (const map of maps.splice(0)) map.remove();
+        fit();
+        const terrain = scenario.value === 'himalayas';
+        document.getElementById('credits').hidden = !terrain;
+        const camera = scenario.value === 'africa' ?
+            {center: [0, 0], zoom: 1.3, pitch: 0} :
+            {center: [86.9, 28], zoom: 3.5, pitch: 82};
+
+        for (const [Map, container] of [[Before, 'before'], [After, 'after']]) {
+            const map = new Map({container, style: style(), ...camera, maxPitch: 85, pixelRatio: 2, fadeDuration: 0, attributionControl: false});
+            maps.push(map);
+            if (terrain) map.once('style.load', () => {
+                map.setProjection({type: 'globe'});
+                map.setSky(sky());
+                map.addSource('dem', {type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', tileSize: 256});
+                map.setTerrain({source: 'dem', exaggeration: 3});
+            });
+        }
+
+        let syncing = false;
+        for (const [from, to] of [[maps[0], maps[1]], [maps[1], maps[0]]]) {
+            from.on('move', () => {
+                if (syncing) return;
+                syncing = true;
+                to.jumpTo({center: from.getCenter().toArray(), zoom: from.getZoom(), bearing: from.getBearing(), pitch: from.getPitch(), roll: from.getRoll()});
+                syncing = false;
+            });
+        }
+    }
+
+    scenario.onchange = load;
+    atmosphere.onchange = () => {
+        for (const map of maps) if (map.getSky()) map.setSky(sky());
+    };
+    document.getElementById('reset').onclick = () => {
+        atmosphere.checked = true;
+        load();
+    };
+    window.addEventListener('resize', fit);
+    load();
+</script>
+</body>
+</html>
