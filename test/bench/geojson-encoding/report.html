@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF street trees | GeoJSON tile encoding</title>
+<style>
+    :root {
+        color-scheme: light dark;
+        --ink: #182936; --dim: #526372; --line: #d8e1e7; --paper: #fff; --wash: #f3f7fa;
+        --mvt: #3059b4; --mlt: #087559; --tree: #197963;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --ink: #e5edf3; --dim: #a8b9c7; --line: #354651; --paper: #0d1117; --wash: #171f29;
+            --mvt: #83afff; --mlt: #4ed6a3; --tree: #55c4a5;
+        }
+    }
+    * { box-sizing: border-box; }
+    body { background: var(--paper); color: var(--ink); font: 14px/1.5 system-ui,sans-serif; margin: 0 auto; max-width: 940px; padding: clamp(12px,3vw,30px); }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -.55px; line-height: 1.2; }
+    p { margin: 6px 0; }
+    small, label, figure, #status { font-size: 12px; color: var(--dim); }
+    nav { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 18px 0; }
+    button, select { display: block; font: 500 14px system-ui; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 6px; padding: 6px 11px; height: 34px; cursor: pointer; }
+    button { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+    :disabled { cursor: wait; opacity: .65; }
+    section { display: grid; grid-template-columns: minmax(0, 1fr) 186px; align-items: center; gap: 26px; padding-block: 16px; border-block: 1px solid var(--line); }
+    figure { margin: 0; }
+    canvas { display: block; width: 100%; background-color: var(--wash); }
+    figcaption { margin-top: 4px; text-align: center; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { text-align: right; padding: 9px 0 9px 12px; }
+    th { color: var(--dim); font-size: 12px; font-weight: 500; }
+    :is(th,td):first-child { text-align: left; width: 45%; padding-left: 0; }
+    td { font-weight: 600; white-space: nowrap; }
+    .track { background: var(--wash); border-radius: 2px; margin-top: 4px; }
+    .bar { height: 7px; background: var(--mvt); border-radius: 2px; }
+    tr:last-child .bar { background: var(--mlt); }
+    #summary { font-weight: 600; font-size: 16px; }
+    #status { min-height: 18px; }
+    aside { color: var(--dim); margin: 14px 0; font-size: 13px; }
+    details { border-top: 1px solid var(--line); padding: 10px 0; }
+    summary { cursor: pointer; font-weight: 550; }
+    pre { background: var(--wash); padding: 12px; overflow: auto; font-size: 12px; }
+    code { overflow-wrap: anywhere; }
+    @media (max-width: 610px) {
+        section { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        figure { max-width: 170px; margin: auto; }
+        nav { gap: 8px; }
+        button, select { padding-inline: 7px; font-size: 13px; }
+        td { font-size: 13px; padding-left: 5px; }
+    }
+</style>
+<h1>GeoJSON tile encoding</h1>
+<p>San Francisco street trees · MVT and MLT on the same tile</p>
+<nav>
+    <label>Source<select id="size"><option>10,000 trees</option><option>All trees</option></select></label>
+    <label>Zoom<select id="zoom"><option>11</option><option>12</option><option>15</option></select></label>
+    <button id="run">Run benchmark</button>
+</nav>
+<section>
+    <div>
+        <div id="summary"></div>
+        <table>
+            <thead><tr><th>Encoder</th><th>Time per tile</th><th>Payload</th></tr></thead>
+            <tbody id="results"></tbody>
+        </table>
+        <p id="difference"></p>
+        <div role="status" id="status">Preparing the tile…</div>
+    </div>
+    <figure>
+        <canvas width="450" height="450" aria-label="Tree positions with tile boundary and surrounding buffer"></canvas>
+        <figcaption>Tile outline and 128 px buffer</figcaption>
+    </figure>
+</section>
+<aside>Each run times the wrapper and encoder after tiling. It excludes downloading, indexing, rendering and queries. The difference is for one tile, so it cannot predict the total map load time.</aside>
+<details>
+    <summary>How the benchmark works</summary>
+    <p>The first 10,000 geolocated trees by ID and the full inventory come from San Francisco Public Works, DataSF Street Tree Inventory (tkzw-k3nq). Points have a numeric ID, species and trunk diameter range. Clustering is off.</p>
+    <p>Both versions of geojson-vt (7.0.1 and 7.1.0) produced the same features in the same order. The benchmark uses extent 8192, buffer 2048 and tolerance 6. It unpacks each tile before starting the clock.</p>
+    <p>MVT uses vt-pbf 4.3.5 as in GL JS <code>dac883f</code>. MLT uses the encoder from <code>b349173</code> and mlt 1.5.0. The payload is the encoded byte length, excluding unused buffer capacity.</p>
+    <p>After three warm-ups, the two encoders alternate going first over 12 paired rounds. Each round averages enough encodes to process about 40,000 points, with at least one encode. The table shows the median of these averages. Keep the tab visible while measuring.</p>
+    <small>Input SHA-256 <code>DATA_HASH</code></small>
+</details>
+<details><summary>Benchmark source · TypeScript</summary><pre>BENCH_SOURCE</pre></details>
+<details><summary>Licenses</summary><pre>NOTICES</pre></details>
+<script>
+BUNDLES
+</script>
+<script>
+const cases = TILE_INPUTS;
+const recorded = SAVED_RESULTS;
+const size = document.querySelector('#size');
+const zoom = document.querySelector('#zoom');
+const run = document.querySelector('#run');
+const statusText = document.querySelector('#status');
+const rows = document.querySelector('#results');
+size.options[1].textContent = cases.at(-1).size.toLocaleString('en-US') + ' trees';
+
+async function unpack(item) {
+    const bytes = Uint8Array.from(atob(item.packed), c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const [species, deltas, xs, ys, codes, ranges] = await new Response(stream).json();
+    let id = 0;
+    const features = deltas.map((delta, i) => {
+        id += delta;
+        return {
+            type: 1, id, geometry: [[xs[i], ys[i]]],
+            tags: {species: species[codes[i]] ?? undefined, dbhrange: ranges[i]}
+        };
+    });
+    if (features.length !== item.count) throw Error('Incomplete tile');
+    return {features};
+}
+
+function draw(features) {
+    const canvas = document.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const style = getComputedStyle(canvas);
+    ctx.clearRect(0, 0, 450, 450);
+    ctx.fillStyle = style.getPropertyValue('--paper');
+    ctx.fillRect(75, 75, 300, 300);
+    ctx.fillStyle = style.getPropertyValue('--tree');
+    const diameter = features.length > 20000 ? 1 : features.length > 1000 ? 2 : 5;
+    for (const f of features) {
+        const [x,y] = f.geometry[0];
+        ctx.fillRect(75 + 300*x/8192, 75 + 300*y/8192, diameter, diameter);
+    }
+    ctx.strokeStyle = style.getPropertyValue('--dim');
+    ctx.lineWidth = 2;
+    ctx.strokeRect(75, 75, 300, 300);
+}
+
+function display(samples, label) {
+    const max = Math.max(...samples.map(s => s.ms));
+    rows.replaceChildren();
+    samples.forEach(({ms, bytes}, i) => {
+        const row = rows.insertRow();
+        const cell = row.insertCell();
+        cell.textContent = i ? 'MLT' : 'MVT';
+        const track = cell.appendChild(document.createElement('div'));
+        track.className = 'track';
+        const bar = track.appendChild(document.createElement('div'));
+        bar.className = 'bar';
+        bar.style.width = (max ? 100*ms/max : 0) + '%';
+        row.insertCell().textContent = ms.toFixed(3) + ' ms';
+        row.insertCell().textContent = (bytes/1000).toFixed(1) + ' kB';
+    });
+    const delta = samples[1].ms - samples[0].ms;
+    document.querySelector('#difference').textContent = 'MLT ' + (delta >= 0 ? '+' : '') + delta.toFixed(3) + ' ms per tile';
+    statusText.textContent = label;
+}
+
+async function update(measure) {
+    run.disabled = zoom.disabled = size.disabled = true;
+    try {
+        if (size.selectedIndex && zoom.value === '11') zoom.value = '12';
+        zoom.options[0].disabled = Boolean(size.selectedIndex);
+        const count = size.selectedIndex ? cases.at(-1).size : 10000;
+        const item = cases.find(c => c.size === count && c.xyz[0] === Number(zoom.value));
+        const key = item.size + '/' + item.xyz[0];
+        document.querySelector('#summary').textContent = item.count.toLocaleString('en-US') + ' points in tile ' + item.xyz.join('/');
+        if (!measure && recorded[key]) display(recorded[key], 'Saved run · CHROME_VERSION · 12 paired rounds');
+        const tile = await unpack(item);
+        draw(tile.features);
+        if (measure) {
+            const samples = await benchmark.compare(tile, mlt, text => statusText.textContent = text);
+            display(samples, 'This browser · 12 paired rounds');
+        }
+    } catch (error) {
+        statusText.textContent = 'Could not run. ' + error.message;
+    } finally {
+        run.disabled = zoom.disabled = size.disabled = false;
+    }
+}
+
+size.onchange = zoom.onchange = () => update(false);
+run.onclick = () => update(true);
+update(false);
+</script>
+</html>
