@@ -63,7 +63,11 @@ function drawExtrusionTiles(
     const crossfade = layer.getCrossfadeParameters();
     const constantPattern = patternProperty.constantOr(null);
     const {projectedCamera, fog} = frameRenderContext;
-    const defines = fog ? ['#define FOG'] : [];
+    const aoWallIntensity = layer.paint.get('fill-extrusion-ambient-occlusion-wall-intensity');
+    const aoWallRadius = layer.paint.get('fill-extrusion-ambient-occlusion-wall-radius');
+    const defines: string[] = [];
+    if (aoWallIntensity > 0 && aoWallRadius > 0) defines.push('#define WALL_AMBIENT_OCCLUSION');
+    if (fog) defines.push('#define FOG');
 
     for (const coord of coords) {
         const tile = tileManager.getTile(coord);
@@ -92,8 +96,8 @@ function drawExtrusionTiles(
 
         const shouldUseVerticalGradient = layer.paint.get('fill-extrusion-vertical-gradient');
         const extrusionUniforms = image ?
-            fillExtrusionPatternUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate, coord, crossfade, tile) :
-            fillExtrusionUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate);
+            fillExtrusionPatternUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate, aoWallIntensity, aoWallRadius, coord, crossfade, tile) :
+            fillExtrusionUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate, aoWallIntensity, aoWallRadius);
 
         const uniformValues = fog ?
             {...extrusionUniforms, ...fogUniformValuesForTile(projectedCamera, fog, coord, projectionData.tileOrigin)} :
