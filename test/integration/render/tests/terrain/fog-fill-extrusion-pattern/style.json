@@ -1,0 +1,51 @@
+{
+  "version": 8,
+  "metadata": {
+    "test": {
+      "description": "Fog tints the lit pattern on an elevated building without filling its transparent pixels.",
+      "height": 256,
+      "width": 256,
+      "maxPitch": 85
+    }
+  },
+  "center": [35.38, 31.55],
+  "zoom": 15,
+  "pitch": 78,
+  "sprite": "local://sprites/emerald",
+  "projection": { "type": "vertical-perspective" },
+  "terrain": { "source": "terrain" },
+  "sky": { "fog-ground-blend": 0, "fog-color": "#ffef00", "horizon-fog-blend": 1 },
+  "sources": {
+    "terrain": {
+      "type": "raster-dem",
+      "tiles": ["local://tiles/terrain/{z}-{x}-{y}.terrain.png"],
+      "minzoom": 7,
+      "maxzoom": 12,
+      "tileSize": 256
+    },
+    "building": {
+      "type": "geojson",
+      "data": {
+        "type": "Polygon",
+        "coordinates": [[[35.373, 31.577], [35.387, 31.577], [35.387, 31.581], [35.373, 31.581], [35.373, 31.577]]]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": { "background-color": "#192e48" }
+    },
+    {
+      "id": "building",
+      "type": "fill-extrusion",
+      "source": "building",
+      "paint": {
+        "fill-extrusion-pattern": "generic_icon",
+        "fill-extrusion-height": 650,
+        "fill-extrusion-opacity": 0.7
+      }
+    }
+  ]
+}

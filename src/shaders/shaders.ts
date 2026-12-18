@@ -73,6 +73,8 @@ import atmosphereFrag from './glsl/atmosphere.fragment.glsl.g.ts';
 import atmosphereVert from './glsl/atmosphere.vertex.glsl.g.ts';
 import skyFrag from './glsl/sky.fragment.glsl.g.ts';
 import skyVert from './glsl/sky.vertex.glsl.g.ts';
+import fogPreludeFrag from './glsl/_fog.fragment.glsl.g.ts';
+import fogPreludeVert from './glsl/_fog.vertex.glsl.g.ts';
 import fogFrag from './glsl/fog.fragment.glsl.g.ts';
 import fogVert from './glsl/fog.vertex.glsl.g.ts';
 
@@ -141,8 +143,8 @@ export const shaders: {
     fillOutline: prepare(fillOutlineFrag, fillOutlineVert),
     fillOutlinePattern: prepare(fillOutlinePatternFrag, fillOutlinePatternVert),
     fillPattern: prepare(fillPatternFrag, fillPatternVert),
-    fillExtrusion: prepare(fillExtrusionFrag, fillExtrusionVert),
-    fillExtrusionPattern: prepare(fillExtrusionPatternFrag, fillExtrusionPatternVert),
+    fillExtrusion: prepareWithFog(fillExtrusionFrag, fillExtrusionVert),
+    fillExtrusionPattern: prepareWithFog(fillExtrusionPatternFrag, fillExtrusionPatternVert),
     hillshadePrepare: prepare(hillshadePrepareFrag, hillshadePrepareVert),
     hillshade: prepare(hillshadeFrag, hillshadeVert),
     line: prepare(lineFrag, lineVert),
@@ -160,8 +162,12 @@ export const shaders: {
     terrainHeight: prepare(terrainHeightFrag, terrainHeightVert),
     atmosphere: prepare(atmosphereFrag, atmosphereVert),
     sky: prepare(skyFrag, skyVert),
-    fog: prepare(fogFrag, fogVert),
+    fog: prepareWithFog(fogFrag, fogVert),
 };
+
+function prepareWithFog(fragmentSource: string, vertexSource: string): PreparedShader {
+    return prepare(`${fogPreludeFrag}\n${fragmentSource}`, `${fogPreludeVert}\n${vertexSource}`);
+}
 
 /** Expand #pragmas to #ifdefs, extract attributes and uniforms */
 function prepare(fragmentSource: string, vertexSource: string): PreparedShader {

@@ -2,6 +2,7 @@
     "version": 8,
     "metadata": {
         "test": {
+            "description": "A distant building receives fog at its own depth even with a draped line above it in the style.",
             "height": 256,
             "width": 256,
             "maxPitch": 85

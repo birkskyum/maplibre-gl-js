@@ -99,6 +99,13 @@ void main() {
         gl_Position = u_projection_matrix * vec4(posInTile, elevation, 1.0);
     #endif
 
+    #ifdef FOG
+        setMercatorFogPosition(posInTile, elevation);
+        #ifdef GLOBE
+            setGlobeFogPosition(spherePos, elevation);
+        #endif
+    #endif
+
     vec2 pos = a_normal_ed.x == 1 && a_normal_ed.y == 0 && a_normal_ed.z == 16384
         ? a_pos // extrusion top - note the lack of u_fill_translate, because translation should not affect the pattern
         : vec2(edgedistance, elevation * u_height_factor); // extrusion side

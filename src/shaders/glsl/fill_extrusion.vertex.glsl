@@ -69,6 +69,13 @@ void main() {
         gl_Position = u_projection_matrix * vec4(posInTile, elevation, 1.0);
     #endif
 
+    #ifdef FOG
+        setMercatorFogPosition(posInTile, elevation);
+        #ifdef GLOBE
+            setGlobeFogPosition(spherePos, elevation);
+        #endif
+    #endif
+
     // Relative luminance (how dark/bright is the surface color?)
     float colorvalue = color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722;
 

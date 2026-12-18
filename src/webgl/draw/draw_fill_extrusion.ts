@@ -61,7 +61,8 @@ function drawExtrusionTiles(
     const image = patternProperty.constantOr(1 as any);
     const crossfade = layer.getCrossfadeParameters();
     const constantPattern = patternProperty.constantOr(null);
-    const projectedCamera = frameRenderContext.projectedCamera;
+    const {projectedCamera, fog} = frameRenderContext;
+    const defines = fog ? ['#define FOG'] : [];
 
     for (const coord of coords) {
         const tile = tileManager.getTile(coord);
@@ -70,7 +71,7 @@ function drawExtrusionTiles(
 
         const terrainData = frameRenderContext.getTerrainDataForTile(coord);
         const programConfiguration = bucket.programConfigurations.get(layer.id);
-        const program = frameRenderContext.useProgram(image ? 'fillExtrusionPattern' : 'fillExtrusion', programConfiguration);
+        const program = frameRenderContext.useProgram(image ? 'fillExtrusionPattern' : 'fillExtrusion', programConfiguration, false, defines);
 
         if (image) {
             context.activeTexture.set(gl.TEXTURE0);
@@ -89,9 +90,11 @@ function drawExtrusionTiles(
         );
 
         const shouldUseVerticalGradient = layer.paint.get('fill-extrusion-vertical-gradient');
-        const uniformValues = image ?
+        const extrusionUniforms = image ?
             fillExtrusionPatternUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate, coord, crossfade, tile) :
             fillExtrusionUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate);
+
+        const uniformValues = fog ? {...extrusionUniforms, ...frameRenderContext.getFogUniformValuesForTile(coord, projectionData)} : extrusionUniforms;
 
         program.draw(context, context.gl.TRIANGLES, depthMode, stencilMode, colorMode, CullFaceMode.backCCW,
             uniformValues, terrainData, projectionData, layer.id, bucket.layoutVertexBuffer, bucket.indexBuffer,

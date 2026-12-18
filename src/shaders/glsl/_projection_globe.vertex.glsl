@@ -214,11 +214,14 @@ float globeComputeClippingZ(vec3 spherePos) {
     return (1.0 - min(dot(spherePos, u_projection_clipping_plane.xyz) + u_projection_clipping_plane.w, 0.5));
 }
 
+vec3 globeElevatedPosition(vec3 spherePos, float elevation) {
+    return spherePos * (1.0 + elevation / GLOBE_RADIUS) + globeTileOrigin() * (elevation / GLOBE_RADIUS);
+}
+
 // spherePos is relative to globeTileOrigin().
 vec4 interpolateProjection(vec2 posInTile, vec3 spherePos, float elevation) {
     v_projection_tile_x = posInTile.x;
-    vec3 origin = globeTileOrigin();
-    vec3 elevatedPos = spherePos * (1.0 + elevation / GLOBE_RADIUS) + origin * (elevation / GLOBE_RADIUS);
+    vec3 elevatedPos = globeElevatedPosition(spherePos, elevation);
     vec4 globePosition = u_projection_matrix * vec4(elevatedPos, 1.0);
     // Z is overwritten by glDepthRange anyway - use a custom z value to clip geometry on the invisible side of the sphere.
     globePosition.z = globeComputeClippingZ(elevatedPos) * globePosition.w;
@@ -248,7 +251,7 @@ vec4 interpolateProjection(vec2 posInTile, vec3 spherePos, float elevation) {
 // Unlike interpolateProjection, this variant of the function preserves the Z value of the final vector.
 vec4 interpolateProjectionFor3D(vec2 posInTile, vec3 spherePos, float elevation) {
     v_projection_tile_x = posInTile.x;
-    vec3 elevatedPos = spherePos * (1.0 + elevation / GLOBE_RADIUS) + globeTileOrigin() * (elevation / GLOBE_RADIUS);
+    vec3 elevatedPos = globeElevatedPosition(spherePos, elevation);
     vec4 globePosition = u_projection_matrix * vec4(elevatedPos, 1.0);
 
     if (u_projection_transition > 0.999) {

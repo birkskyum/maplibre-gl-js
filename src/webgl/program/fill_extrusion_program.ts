@@ -1,3 +1,4 @@
+import {fogUniforms, type FogUniformsType} from './fog_program.ts';
 import {patternUniformValues} from './pattern.ts';
 import {
     Uniform1i,
@@ -17,7 +18,7 @@ import type {Tile} from '../../tile/tile.ts';
 import type {EvaluatedLight} from '../../style/light.ts';
 import type {ProjectedCamera} from '../../camera/projected_camera.ts';
 
-export type FillExtrusionUniformsType = {
+export type FillExtrusionUniformsType = Partial<FogUniformsType> & {
     'u_lightpos': Uniform3f;
     'u_lightpos_globe': Uniform3f;
     'u_lightintensity': Uniform1f;
@@ -28,16 +29,8 @@ export type FillExtrusionUniformsType = {
     'u_fill_translate': Uniform2f;
 };
 
-export type FillExtrusionPatternUniformsType = {
-    'u_lightpos': Uniform3f;
-    'u_lightpos_globe': Uniform3f;
-    'u_lightintensity': Uniform1f;
-    'u_lightcolor': Uniform3f;
-    'u_lightambient': Uniform3f;
-    'u_lightmincolor': Uniform3f;
+export type FillExtrusionPatternUniformsType = FillExtrusionUniformsType & {
     'u_height_factor': Uniform1f;
-    'u_vertical_gradient': Uniform1f;
-    'u_fill_translate': Uniform2f;
     // pattern uniforms:
     'u_texsize': Uniform2f;
     'u_image': Uniform1i;
@@ -48,6 +41,7 @@ export type FillExtrusionPatternUniformsType = {
 };
 
 const fillExtrusionUniforms = (context: Context, locations: UniformLocations): FillExtrusionUniformsType => ({
+    ...(locations.u_fog_matrix ? fogUniforms(context, locations) : {}),
     'u_lightpos': new Uniform3f(context, locations.u_lightpos),
     'u_lightpos_globe': new Uniform3f(context, locations.u_lightpos_globe),
     'u_lightintensity': new Uniform1f(context, locations.u_lightintensity),
@@ -59,15 +53,8 @@ const fillExtrusionUniforms = (context: Context, locations: UniformLocations): F
 });
 
 const fillExtrusionPatternUniforms = (context: Context, locations: UniformLocations): FillExtrusionPatternUniformsType => ({
-    'u_lightpos': new Uniform3f(context, locations.u_lightpos),
-    'u_lightpos_globe': new Uniform3f(context, locations.u_lightpos_globe),
-    'u_lightintensity': new Uniform1f(context, locations.u_lightintensity),
-    'u_lightcolor': new Uniform3f(context, locations.u_lightcolor),
-    'u_lightambient': new Uniform3f(context, locations.u_lightambient),
-    'u_lightmincolor': new Uniform3f(context, locations.u_lightmincolor),
-    'u_vertical_gradient': new Uniform1f(context, locations.u_vertical_gradient),
+    ...fillExtrusionUniforms(context, locations),
     'u_height_factor': new Uniform1f(context, locations.u_height_factor),
-    'u_fill_translate': new Uniform2f(context, locations.u_fill_translate),
     // pattern uniforms
     'u_image': new Uniform1i(context, locations.u_image),
     'u_texsize': new Uniform2f(context, locations.u_texsize),

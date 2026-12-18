@@ -2,7 +2,7 @@
   "version": 8,
   "metadata": {
     "test": {
-      "description": "Tests that globe fog without terrain runs after a draped layer above fill-extrusion without tinting the 3D building.",
+      "description": "Globe fog tints the building at its own distance and the road at ground level.",
       "height": 256,
       "width": 256,
       "maxPitch": 85
@@ -28,7 +28,7 @@
         "type": "Feature",
         "geometry": {
           "type": "Polygon",
-          "coordinates": [[[35.36, 31.58], [35.40, 31.58], [35.40, 31.61], [35.36, 31.61], [35.36, 31.58]]]
+          "coordinates": [[[35.34, 31.76], [35.42, 31.76], [35.42, 31.79], [35.34, 31.79], [35.34, 31.76]]]
         },
         "properties": {}
       }

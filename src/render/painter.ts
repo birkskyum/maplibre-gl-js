@@ -13,7 +13,7 @@ import {CullFaceMode} from '../webgl/cull_face_mode.ts';
 import {Color} from '@maplibre/maplibre-gl-style-spec';
 import {selectDebugSource, webglDrawFunctions, type DrawFunctions} from '../webgl/draw/index.ts';
 import {layerBlendsInShader} from '../webgl/draw/draw_layer_composite.ts';
-import {getGroundFogOpacity, getLastDrapedLayerIndex} from '../webgl/draw/draw_fog.ts';
+import {getLastDrapedLayerIndex} from '../webgl/draw/draw_fog.ts';
 import {Mesh} from './mesh.ts';
 import {TERRAIN_MINIFICATION} from './texture_settings.ts';
 import {FrameRenderContext, type FrameRenderData} from './frame_render_context.ts';
@@ -351,8 +351,7 @@ export class Painter {
         // Draw all other layers bottom-to-top.
         frameRenderContext.currentPass = 'translucent';
 
-        const fogOpacity = getGroundFogOpacity(data.sky, projectedCamera, data.projectionTransition);
-        const fogLayerIndex = fogOpacity > 0 ? getLastDrapedLayerIndex(layerIds, style._layers, projectedCamera.zoom) : -1;
+        const fogLayerIndex = frameRenderContext.fog ? getLastDrapedLayerIndex(layerIds, style._layers, projectedCamera.zoom) : -1;
         let fogDrawn = false;
         let globeDepthRendered = false;
 
@@ -364,7 +363,7 @@ export class Painter {
             if (this.renderToTexture?.renderLayer(layer, style, frameRenderContext)) continue;
 
             if (fogLayerIndex >= 0 && !fogDrawn && frameRenderContext.currentLayer > fogLayerIndex) {
-                this.drawFunctions.fog(this.skyMesh, fogOpacity, frameRenderContext);
+                this.drawFunctions.fog(this.skyMesh, frameRenderContext);
                 fogDrawn = true;
             }
 
@@ -387,7 +386,7 @@ export class Painter {
         }
 
         if (fogLayerIndex >= 0 && !fogDrawn) {
-            this.drawFunctions.fog(this.skyMesh, fogOpacity, frameRenderContext);
+            this.drawFunctions.fog(this.skyMesh, frameRenderContext);
         }
 
         // Render atmosphere, only for Globe projection
