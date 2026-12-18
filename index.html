@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fog on fill extrusions</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@4404869b316dbef563205c2cfd9cd2c2f4b2fac1/maplibre-gl.css">
     <style>
         html, body { margin: 0; height: 100%; }
         body { display: flex; flex-direction: column; font: 13px sans-serif; }
@@ -30,11 +30,11 @@
     <label><input id="terrain" type="checkbox"> Terrain</label>
     <label>fog-ground-blend <input id="blend" type="range" min="0" max="1" step="0.05" value="0.05"><output>0.05</output></label>
     <button id="reset">Reset both</button>
-    <span>Left - 6.22.0 / Right - This PR<span id="note" hidden> (6.22.0 also skips ground fog in this view)</span></span>
+    <span>Left - main / Right - This PR</span>
 </header>
 <main><div id="before"></div><div id="after"></div></main>
 <script type="module">
-    import * as before from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.22.0/dist/maplibre-gl.mjs';
+    import * as before from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@4404869b316dbef563205c2cfd9cd2c2f4b2fac1/maplibre-gl.mjs';
     import * as after from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@9573aab0a0634fc1090f38578d05fe85e4c5e298/maplibre-gl.mjs';
 
     const city = document.querySelector('#city');
@@ -100,7 +100,6 @@
 
     let maps = [];
     function load(view) {
-        document.querySelector('#note').hidden = !terrain.checked || projection.value === 'mercator';
         for (const map of maps) map.remove();
         maps = [before, after].map((lib, i) => new lib.Map({
             container: i ? 'after' : 'before',
