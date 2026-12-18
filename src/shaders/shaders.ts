@@ -78,9 +78,14 @@ import fogPreludeVert from './glsl/_fog.vertex.glsl.g.ts';
 import fogFrag from './glsl/fog.fragment.glsl.g.ts';
 import fogVert from './glsl/fog.vertex.glsl.g.ts';
 
-export type PreparedShader = {
+type ShaderSource = {
     fragmentSource: string;
     vertexSource: string;
+};
+
+const fogPrelude: ShaderSource = {fragmentSource: fogPreludeFrag, vertexSource: fogPreludeVert};
+
+export type PreparedShader = ShaderSource & {
     staticAttributes: string[];
     staticUniforms: string[];
 };
@@ -143,8 +148,8 @@ export const shaders: {
     fillOutline: prepare(fillOutlineFrag, fillOutlineVert),
     fillOutlinePattern: prepare(fillOutlinePatternFrag, fillOutlinePatternVert),
     fillPattern: prepare(fillPatternFrag, fillPatternVert),
-    fillExtrusion: prepareWithFog(fillExtrusionFrag, fillExtrusionVert),
-    fillExtrusionPattern: prepareWithFog(fillExtrusionPatternFrag, fillExtrusionPatternVert),
+    fillExtrusion: prepare(fillExtrusionFrag, fillExtrusionVert, fogPrelude),
+    fillExtrusionPattern: prepare(fillExtrusionPatternFrag, fillExtrusionPatternVert, fogPrelude),
     hillshadePrepare: prepare(hillshadePrepareFrag, hillshadePrepareVert),
     hillshade: prepare(hillshadeFrag, hillshadeVert),
     line: prepare(lineFrag, lineVert),
@@ -162,15 +167,16 @@ export const shaders: {
     terrainHeight: prepare(terrainHeightFrag, terrainHeightVert),
     atmosphere: prepare(atmosphereFrag, atmosphereVert),
     sky: prepare(skyFrag, skyVert),
-    fog: prepareWithFog(fogFrag, fogVert),
+    fog: prepare(fogFrag, fogVert, fogPrelude),
 };
 
-function prepareWithFog(fragmentSource: string, vertexSource: string): PreparedShader {
-    return prepare(`${fogPreludeFrag}\n${fragmentSource}`, `${fogPreludeVert}\n${vertexSource}`);
-}
-
 /** Expand #pragmas to #ifdefs, extract attributes and uniforms */
-function prepare(fragmentSource: string, vertexSource: string): PreparedShader {
+function prepare(fragmentSource: string, vertexSource: string, prelude?: ShaderSource): PreparedShader {
+    if (prelude) {
+        fragmentSource = `${prelude.fragmentSource}\n${fragmentSource}`;
+        vertexSource = `${prelude.vertexSource}\n${vertexSource}`;
+    }
+
     const re = /#pragma maplibre: ([\w]+) ([\w]+) ([\w]+) ([\w]+)/g;
 
     const vertexAttributes = vertexSource.match(/in ([\w]+) ([\w]+)/g);

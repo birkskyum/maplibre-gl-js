@@ -13,7 +13,7 @@ import {CullFaceMode} from '../webgl/cull_face_mode.ts';
 import {Color} from '@maplibre/maplibre-gl-style-spec';
 import {selectDebugSource, webglDrawFunctions, type DrawFunctions} from '../webgl/draw/index.ts';
 import {layerBlendsInShader} from '../webgl/draw/draw_layer_composite.ts';
-import {getLastDrapedLayerIndex} from '../webgl/draw/draw_fog.ts';
+import {getFogForFrame, getLastDrapedLayerIndex} from '../webgl/draw/draw_fog.ts';
 import {Mesh} from './mesh.ts';
 import {TERRAIN_MINIFICATION} from './texture_settings.ts';
 import {FrameRenderContext, type FrameRenderData} from './frame_render_context.ts';
@@ -252,6 +252,7 @@ export class Painter {
             projectedCamera,
             worldCoordinateHelper,
             terrain: style.map.terrain ?? null,
+            fog: getFogForFrame(data.sky, projectedCamera, data.projectionTransition, data.pixelRatio),
             data,
             context: this.context,
             programCache: this.programCache,

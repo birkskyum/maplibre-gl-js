@@ -4,7 +4,6 @@ import {DepthMode} from '../webgl/depth_mode.ts';
 import {ColorMode} from '../webgl/color_mode.ts';
 import {StencilMode} from '../webgl/stencil_mode.ts';
 import {CullFaceMode} from '../webgl/cull_face_mode.ts';
-import {createFogFrameData, fogUniformValues, type FogFrameData, type FogUniformsType} from '../webgl/program/fog_program.ts';
 import {shaders} from '../shaders/shaders.ts';
 import {MercatorShaderDefine, MercatorShaderVariantKey} from '../geo/projection/mercator_projection.ts';
 import {getCameraMath} from '../camera/camera_math_factory.ts';
@@ -14,7 +13,7 @@ import type {RendererProjectionData} from '../geo/projection/projection_data.ts'
 import type {CanonicalTileID, OverscaledTileID} from '../tile/tile_id.ts';
 import type {DepthRangeType, DepthMaskType, DepthFuncType} from '../webgl/types.ts';
 import type {Context} from '../webgl/context.ts';
-import type {UniformValues} from '../webgl/uniform_binding.ts';
+import type {FogFrameData} from '../webgl/program/fog_program.ts';
 import type {Program} from '../webgl/program.ts';
 import type {ProgramCache} from '../webgl/program_cache.ts';
 import type {ProgramConfiguration} from '../data/program_configuration.ts';
@@ -70,6 +69,7 @@ type FrameRenderContextOptions = {
     /** The world mapping the camera was projected with. */
     worldCoordinateHelper: WorldCoordinateHelper;
     terrain: Terrain | null;
+    fog?: FogFrameData;
     data: FrameRenderData;
     context: Context;
     programCache: ProgramCache;
@@ -108,8 +108,8 @@ export class FrameRenderContext {
     /** The world mapping the camera was projected with. */
     readonly worldCoordinateHelper: WorldCoordinateHelper;
     readonly terrain: Terrain | null;
+    readonly fog: FogFrameData | undefined;
     readonly data: FrameRenderData;
-    readonly fog: FogFrameData | null;
     readonly context: Context;
     readonly programCache: ProgramCache;
     private readonly projection: Projection | undefined;
@@ -122,8 +122,8 @@ export class FrameRenderContext {
         this.projectedCamera = options.projectedCamera;
         this.worldCoordinateHelper = options.worldCoordinateHelper;
         this.terrain = options.terrain;
+        this.fog = options.fog;
         this.data = options.data;
-        this.fog = createFogFrameData(this.data.sky, this.projectedCamera, this.data.projectionTransition, this.data.pixelRatio);
         this.context = options.context;
         this.programCache = options.programCache;
         this.currentPass = options.currentPass;
@@ -141,11 +141,6 @@ export class FrameRenderContext {
 
         projectionData.uniformBufferKey = options.aligned ? `${tileID.key}/aligned` : tileID.key;
         return projectionData;
-    }
-
-    getFogUniformValuesForTile(tileID: OverscaledTileID, projectionData: RendererProjectionData, eleDelta = 0): UniformValues<FogUniformsType> {
-        const fogMatrix = getCameraMath(this.projectedCamera).calculateFogMatrix(this.projectedCamera, tileID.toUnwrapped());
-        return fogUniformValues(eleDelta, fogMatrix, projectionData.tileOrigin, this.fog);
     }
 
     /**

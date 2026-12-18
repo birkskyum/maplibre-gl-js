@@ -1,17 +1,15 @@
 import {Uniform1f, Uniform2f, Uniform3f, UniformColor, UniformMatrix4f} from '../uniform_binding.ts';
-import {vec3} from 'gl-matrix';
-import {calculateFogBlendOpacity} from '../../style/sky.ts';
-import {renderedProjectedCamera} from '../../camera/projected_camera.ts';
-import {lerp} from '../../util/util.ts';
-import {getAtmosphereAltitudeBlend, getGlobeFogRange} from '../../geo/projection/globe_utils.ts';
+import {getCameraMath} from '../../camera/camera_math_factory.ts';
+import {getGlobeFogRange} from '../../geo/projection/globe_utils.ts';
 import {getTileRelativeCameraPosition} from '../../camera/vertical_perspective_camera_math.ts';
 import {getSkyHorizonUniforms} from './sky_program.ts';
 
 import type {SkyPropsPossiblyEvaluated} from '../../style/sky_properties.g.ts';
-import type {mat4} from 'gl-matrix';
+import type {mat4, vec3} from 'gl-matrix';
 import type {UniformValues, UniformLocations} from '../uniform_binding.ts';
 import type {Context} from '../context.ts';
-import type {ProjectedCamera} from '../../camera/projected_camera.ts';
+import type {MercatorProjectedCamera, ProjectedCamera, VerticalPerspectiveProjectedCamera} from '../../camera/projected_camera.ts';
+import type {OverscaledTileID} from '../../tile/tile_id.ts';
 import type {SkyHorizonUniforms} from './sky_program.ts';
 
 export type FogUniformsType = {
@@ -58,24 +56,15 @@ const fogUniforms = (context: Context, locations: UniformLocations): FogUniforms
     'u_sky_horizon_blend': new Uniform1f(context, locations.u_sky_horizon_blend)
 });
 
-/** Returns null when the sky has no fog or the camera is outside its pitch or altitude range. */
+/** Computes the frame-invariant fog values once per frame from the camera and sky state. */
 export function createFogFrameData(
-    sky: Readonly<SkyPropsPossiblyEvaluated> | undefined,
+    sky: Readonly<SkyPropsPossiblyEvaluated>,
+    opacity: number,
     projectedCamera: ProjectedCamera,
-    projectionTransition: number,
+    renderedCamera: MercatorProjectedCamera | VerticalPerspectiveProjectedCamera,
     pixelRatio: number
-): FogFrameData | null {
-    if (!sky || sky['fog-ground-blend'] >= 1) return null;
-    let opacity = calculateFogBlendOpacity(projectedCamera.pitch);
-    const renderedCamera = renderedProjectedCamera(projectedCamera);
+): FogFrameData {
     const isGlobe = renderedCamera.projection === 'vertical-perspective';
-    if (isGlobe) {
-        const altitudeBlend = getAtmosphereAltitudeBlend(vec3.length(renderedCamera.cameraPosition) - 1, 1);
-        const limbOpacity = (1 - altitudeBlend) * (1 - sky['atmosphere-blend'] * altitudeBlend);
-        opacity *= lerp(1, limbOpacity, projectionTransition);
-    }
-    if (opacity <= 0) return null;
-
     return {
         sky,
         opacity,
@@ -110,5 +99,16 @@ const fogUniformValues = (
     'u_sky_color': frameData.sky['sky-color'],
     ...frameData.horizonUniforms,
 });
+
+export function fogUniformValuesForTile(
+    projectedCamera: ProjectedCamera,
+    frameData: FogFrameData,
+    tileID: OverscaledTileID,
+    tileOrigin: readonly [number, number, number, number],
+    eleDelta = 0
+): UniformValues<FogUniformsType> {
+    const fogMatrix = getCameraMath(projectedCamera).calculateFogMatrix(projectedCamera, tileID.toUnwrapped());
+    return fogUniformValues(eleDelta, fogMatrix, tileOrigin, frameData);
+}
 
 export {fogUniforms, fogUniformValues};

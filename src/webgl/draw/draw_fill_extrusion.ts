@@ -6,6 +6,7 @@ import {
     fillExtrusionUniformValues,
     fillExtrusionPatternUniformValues,
 } from '../program/fill_extrusion_program.ts';
+import {fogUniformValuesForTile} from '../program/fog_program.ts';
 import {updatePatternPositionsInProgram} from '../../render/update_pattern_positions_in_program.ts';
 import {translatePosition} from '../../util/util.ts';
 
@@ -94,7 +95,9 @@ function drawExtrusionTiles(
             fillExtrusionPatternUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate, coord, crossfade, tile) :
             fillExtrusionUniformValues(projectedCamera, frameRenderContext.data.light, shouldUseVerticalGradient, translate);
 
-        const uniformValues = fog ? {...extrusionUniforms, ...frameRenderContext.getFogUniformValuesForTile(coord, projectionData)} : extrusionUniforms;
+        const uniformValues = fog ?
+            {...extrusionUniforms, ...fogUniformValuesForTile(projectedCamera, fog, coord, projectionData.tileOrigin)} :
+            extrusionUniforms;
 
         program.draw(context, context.gl.TRIANGLES, depthMode, stencilMode, colorMode, CullFaceMode.backCCW,
             uniformValues, terrainData, projectionData, layer.id, bucket.layoutVertexBuffer, bucket.indexBuffer,

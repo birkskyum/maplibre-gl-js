@@ -1,23 +1,46 @@
-import {mat4} from 'gl-matrix';
+import {mat4, vec3} from 'gl-matrix';
 import {StencilMode} from '../stencil_mode.ts';
 import {DepthMode} from '../depth_mode.ts';
 import {CullFaceMode} from '../cull_face_mode.ts';
 import {ColorMode} from '../color_mode.ts';
-import {fogUniformValues} from '../program/fog_program.ts';
+import {createFogFrameData, fogUniformValues, fogUniformValuesForTile} from '../program/fog_program.ts';
 import {isRenderedToTexture} from '../render_to_texture.ts';
+import {calculateFogBlendOpacity} from '../../style/sky.ts';
+import {getAtmosphereAltitudeBlend} from '../../geo/projection/globe_utils.ts';
 import {getCameraMath} from '../../camera/camera_math_factory.ts';
 import {renderedProjectedCamera} from '../../camera/projected_camera.ts';
 import {coveringTiles} from '../../geo/projection/covering_tiles.ts';
-import {createMat4f64} from '../../util/util.ts';
+import {createMat4f64, lerp} from '../../util/util.ts';
 
+import type {FogFrameData} from '../program/fog_program.ts';
+import type {SkyPropsPossiblyEvaluated} from '../../style/sky_properties.g.ts';
 import type {FrameRenderContext} from '../../render/frame_render_context.ts';
 import type {Mesh} from '../../render/mesh.ts';
 import type {StyleLayer} from '../../style/style_layer.ts';
 import type {Terrain} from '../../render/terrain.ts';
-import type {MercatorProjectedCamera} from '../../camera/projected_camera.ts';
+import type {MercatorProjectedCamera, ProjectedCamera} from '../../camera/projected_camera.ts';
 import type {WorldCoordinateHelper} from '../../geo/world_types.ts';
 import type {Mat4f32} from '../../util/util.ts';
 import type {ProjectionData} from '../../geo/projection/projection_data.ts';
+
+/** Returns undefined when the sky has no fog or the camera is outside its pitch or altitude range. */
+export function getFogForFrame(
+    sky: Readonly<SkyPropsPossiblyEvaluated> | undefined,
+    projectedCamera: ProjectedCamera,
+    projectionTransition: number,
+    pixelRatio: number
+): FogFrameData | undefined {
+    if (!sky || sky['fog-ground-blend'] >= 1) return;
+    let opacity = calculateFogBlendOpacity(projectedCamera.pitch);
+    const camera = renderedProjectedCamera(projectedCamera);
+    if (camera.projection === 'vertical-perspective') {
+        const altitudeBlend = getAtmosphereAltitudeBlend(vec3.length(camera.cameraPosition) - 1, 1);
+        const limbOpacity = (1 - altitudeBlend) * (1 - sky['atmosphere-blend'] * altitudeBlend);
+        opacity *= lerp(1, limbOpacity, projectionTransition);
+    }
+    if (opacity <= 0) return;
+    return createFogFrameData(sky, opacity, projectedCamera, camera, pixelRatio);
+}
 
 /**
  * Returns the index in `layerIds` of the last visible draped layer at `zoom`, or -1 when none is draped.
@@ -67,7 +90,7 @@ function drawFogOnTerrain(terrain: Terrain, depthMode: DepthMode, frameRenderCon
         const mesh = terrain.getTerrainMesh(tile.tileID, frameRenderContext.data.isRenderingGlobe);
         const terrainData = terrain.getTerrainData(tile.tileID);
         const projectionData = frameRenderContext.getProjectionDataForTile(tile.tileID, {applyTerrainMatrix: false});
-        const uniformValues = frameRenderContext.getFogUniformValuesForTile(tile.tileID, projectionData, eleDelta);
+        const uniformValues = fogUniformValuesForTile(projectedCamera, frameRenderContext.fog, tile.tileID, projectionData.tileOrigin, eleDelta);
         program.draw(context, gl.TRIANGLES, depthMode, stencilMode, ColorMode.alphaBlended, CullFaceMode.backCCW,
             uniformValues, terrainData, projectionData, 'fog', mesh.vertexBuffer, mesh.indexBuffer, mesh.segments);
     }
@@ -88,7 +111,7 @@ function drawFogOnGlobe(depthMode: DepthMode, frameRenderContext: FrameRenderCon
     for (const tileID of tileIDs) {
         const mesh = frameRenderContext.getMeshFromTileID(tileID.canonical, true, true, 'raster');
         const projectionData = frameRenderContext.getProjectionDataForTile(tileID);
-        const uniformValues = frameRenderContext.getFogUniformValuesForTile(tileID, projectionData);
+        const uniformValues = fogUniformValuesForTile(projectedCamera, frameRenderContext.fog, tileID, projectionData.tileOrigin);
         program.draw(context, gl.TRIANGLES, depthMode, stencilMode, ColorMode.alphaBlended, CullFaceMode.backCCW,
             uniformValues, null, projectionData, 'fog', mesh.vertexBuffer, mesh.indexBuffer, mesh.segments);
     }
