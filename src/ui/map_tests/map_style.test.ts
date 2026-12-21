@@ -32,8 +32,9 @@ describe('setStyle', () => {
 
         map.setStyle(createStyle(), {diff: false});
 
-        expect(map.painter.context.gl.deleteBuffer).toHaveBeenCalledTimes(2);
-        expect(map.painter.context.gl.deleteTexture).toHaveBeenCalledTimes(1);
+        const gl = map.painter.context.gl as WebGL2RenderingContext;
+        expect(gl.deleteBuffer).toHaveBeenCalledTimes(2);
+        expect(gl.deleteTexture).toHaveBeenCalledTimes(1);
         map.remove();
     });
 

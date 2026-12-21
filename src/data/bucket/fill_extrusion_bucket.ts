@@ -9,9 +9,7 @@ import type {
     BucketParameters
 } from '../bucket.ts';
 import type {FillExtrusionStyleLayer} from '../../style/style_layer/fill_extrusion_style_layer.ts';
-import type {Context} from '../../webgl/context.ts';
-import type {IndexBuffer} from '../../webgl/index_buffer.ts';
-import type {VertexBuffer} from '../../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendIndexBuffer, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type Point from '@mapbox/point-geometry';
 import type {FeatureStates} from '../../source/source_state.ts';
 import type {ImagePosition} from '../../render/image_atlas.ts';
@@ -35,13 +33,13 @@ export class FillExtrusionBucket implements Bucket {
     stateDependentLayerIds: string[];
 
     layoutVertexArray: FillExtrusionLayoutArray;
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
 
     centroidVertexArray: PosArray;
-    centroidVertexBuffer: VertexBuffer;
+    centroidVertexBuffer: BackendVertexBuffer;
 
     indexArray: TriangleIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
 
     programConfigurations: ProgramConfigurationSet<FillExtrusionStyleLayer>;
     segments: SegmentVector;
@@ -77,7 +75,7 @@ export class FillExtrusionBucket implements Bucket {
         return !this.uploaded || this.programConfigurations.needsUpload;
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         if (!this.uploaded) {
             this.layoutVertexBuffer = context.createVertexBuffer(this.layoutVertexArray, layoutAttributes);
             this.centroidVertexBuffer = context.createVertexBuffer(this.centroidVertexArray, centroidAttributes.members, true);

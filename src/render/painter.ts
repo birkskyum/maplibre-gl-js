@@ -33,17 +33,14 @@ import {isBackgroundStyleLayer} from '../style/style_layer/background_style_laye
 import {isCustomStyleLayer} from '../style/style_layer/custom_style_layer.ts';
 import {subscribeToSlice} from '../store/map_state.ts';
 
-import type {Texture} from '../webgl/texture.ts';
+import type {BackendContext, BackendFramebuffer, BackendIndexBuffer, BackendProgramCache, BackendTexture, BackendVertexBuffer} from './backend_context.ts';
 import type {OverscaledTileID} from '../tile/tile_id.ts';
 import type {TileManager} from '../tile/tile_manager.ts';
 import type {Style} from '../style/style.ts';
 import type {StyleLayer} from '../style/style_layer.ts';
 import type {LineAtlas} from './line_atlas.ts';
 import type {PatternAtlas} from './pattern_atlas.ts';
-import type {VertexBuffer} from '../webgl/vertex_buffer.ts';
-import type {IndexBuffer} from '../webgl/index_buffer.ts';
 import type {IRenderToTexture} from './render_to_texture_interface.ts';
-import type {Framebuffer} from '../webgl/framebuffer.ts';
 import type {RTTFingerprint} from '../webgl/rtt_fingerprint.ts';
 import type {ProjectedCamera} from '../camera/projected_camera.ts';
 import type {WorldCoordinateHelper} from '../geo/world_types.ts';
@@ -58,7 +55,7 @@ import type {Subscription} from '../util/util.ts';
  * the tile no longer needs it.
  */
 export type RTTObject = {
-    texture: Texture;
+    texture: BackendTexture;
     size: number;
     fingerprint?: RTTFingerprint;
 };
@@ -69,10 +66,11 @@ export type RTTObject = {
  */
 export class Painter {
     drawFunctions: DrawFunctions;
-    context: Context;
+    /** WebGL-only code, such as custom layers, casts it to {@link Context}. */
+    context: BackendContext;
     renderToTexture: IRenderToTexture;
     _tileTextures: {
-        [_: number]: Texture[];
+        [_: number]: BackendTexture[];
     };
     /**
      * A pool of recyclable {@link RTTObject}s (textures only; the FBO is shared).
@@ -83,34 +81,34 @@ export class Painter {
      * swapped to the target RTTObject's texture via {@link bindRTT}.
      * Created lazily on first use.
      */
-    private _rttSharedFbo: Framebuffer | null;
+    private _rttSharedFbo: BackendFramebuffer | null;
     /**
      * Shared scratch FBO (color + depth-stencil) used by `{line,fill}-layer-opacity` and `{line,fill}-layer-blend`.
      * The layer is rendered into this FBO, then composited into whatever framebuffer was previously bound
      * The canvas in the flat case, the per-terrain-tile RTT texture in the terrain case.
      * Resized in place to match the target dimensions.
      */
-    layerCompositeFbo: Framebuffer | null;
+    layerCompositeFbo: BackendFramebuffer | null;
     width: number;
     height: number;
-    tileExtentBuffer: VertexBuffer;
+    tileExtentBuffer: BackendVertexBuffer;
     tileExtentSegments: SegmentVector;
     tileExtentMesh: Mesh;
     /** A quad from -1 to 1, which the sky, the atmosphere and the flat ground fog are drawn on. */
     skyMesh: Mesh;
 
-    debugBuffer: VertexBuffer;
+    debugBuffer: BackendVertexBuffer;
     debugSegments: SegmentVector;
-    rasterBoundsBuffer: VertexBuffer;
+    rasterBoundsBuffer: BackendVertexBuffer;
     rasterBoundsSegments: SegmentVector;
-    viewportBuffer: VertexBuffer;
+    viewportBuffer: BackendVertexBuffer;
     viewportSegments: SegmentVector;
-    quadTriangleIndexBuffer: IndexBuffer;
-    tileBorderIndexBuffer: IndexBuffer;
+    quadTriangleIndexBuffer: BackendIndexBuffer;
+    tileBorderIndexBuffer: BackendIndexBuffer;
     lineAtlas: LineAtlas;
     patternAtlas: PatternAtlas;
-    programCache: ProgramCache;
-    debugOverlayTexture: Texture;
+    programCache: BackendProgramCache;
+    debugOverlayTexture: BackendTexture;
     debugOverlayCanvas: HTMLCanvasElement;
     // this object stores the current camera-matrix and the last render time
     // of the terrain depth framebuffer.
@@ -125,8 +123,9 @@ export class Painter {
      */
     constructor(gl: WebGL2RenderingContext, store: MapStore) {
         this.drawFunctions = webglDrawFunctions;
-        this.context = new Context(gl);
-        this.programCache = new ProgramCache(this.context);
+        const context = new Context(gl);
+        this.context = context;
+        this.programCache = new ProgramCache(context);
         this.layerCompositeFbo = null;
         this._tileTextures = {};
         this._rttObjectRecyclePool = [];
@@ -480,7 +479,7 @@ export class Painter {
 
     static readonly MAX_TEXTURE_POOL_SIZE_PER_BUCKET = 50;
 
-    saveTileTexture(texture: Texture): void {
+    saveTileTexture(texture: BackendTexture): void {
         const textures = this._tileTextures[texture.size[0]];
         if (!textures) {
             this._tileTextures[texture.size[0]] = [texture];
@@ -491,7 +490,7 @@ export class Painter {
         }
     }
 
-    getTileTexture(size: number): Texture {
+    getTileTexture(size: number): BackendTexture {
         const textures = this._tileTextures[size];
         return textures && textures.length > 0 ? textures.pop() : null;
     }

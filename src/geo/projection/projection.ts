@@ -1,6 +1,6 @@
 import type {CanonicalTileID} from '../../tile/tile_id.ts';
 import type {PreparedShader} from '../../shaders/shaders.ts';
-import type {Context} from '../../webgl/context.ts';
+import type {BackendContext} from '../../render/backend_context.ts';
 import type {Mesh} from '../../render/mesh.ts';
 import type {SubdivisionGranularitySetting} from '../../render/subdivision_granularity_settings.ts';
 import type {ProjectionSpecification} from '@maplibre/maplibre-gl-style-spec';
@@ -109,7 +109,7 @@ export interface Projection {
      * @param allowPoles - When true, the mesh will also include geometry to cover the north (south) pole, if the given tileID borders the mercator range's top (bottom) edge.
      * @param usage - Specify the usage of the tile mesh, as different usages might use different levels of subdivision.
      */
-    getMeshFromTileID(context: Context, tileID: CanonicalTileID, hasBorder: boolean, allowPoles: boolean, usage: TileMeshUsage): Mesh;
+    getMeshFromTileID(context: BackendContext, tileID: CanonicalTileID, hasBorder: boolean, allowPoles: boolean, usage: TileMeshUsage): Mesh;
 
     /**
      * @internal

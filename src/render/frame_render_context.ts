@@ -12,9 +12,7 @@ import type {Terrain, TerrainData} from './terrain.ts';
 import type {RendererProjectionData} from '../geo/projection/projection_data.ts';
 import type {CanonicalTileID, OverscaledTileID} from '../tile/tile_id.ts';
 import type {DepthRangeType, DepthMaskType, DepthFuncType} from '../webgl/types.ts';
-import type {Context} from '../webgl/context.ts';
-import type {Program} from '../webgl/program.ts';
-import type {ProgramCache} from '../webgl/program_cache.ts';
+import type {BackendContext, BackendProgram, BackendProgramCache} from './backend_context.ts';
 import type {ProgramConfiguration} from '../data/program_configuration.ts';
 import type {PreparedShader} from '../shaders/shaders.ts';
 import type {Mesh} from './mesh.ts';
@@ -69,8 +67,8 @@ type FrameRenderContextOptions = {
     worldCoordinateHelper: WorldCoordinateHelper;
     terrain: Terrain | null;
     data: FrameRenderData;
-    context: Context;
-    programCache: ProgramCache;
+    context: BackendContext;
+    programCache: BackendProgramCache;
     currentPass: RenderPass;
     /** The projection that builds the tile meshes, undefined until the style has one. */
     projection: Projection | undefined;
@@ -107,8 +105,8 @@ export class FrameRenderContext {
     readonly worldCoordinateHelper: WorldCoordinateHelper;
     readonly terrain: Terrain | null;
     readonly data: FrameRenderData;
-    readonly context: Context;
-    readonly programCache: ProgramCache;
+    readonly context: BackendContext;
+    readonly programCache: BackendProgramCache;
     private readonly projection: Projection | undefined;
     /** The source whose clipping masks are in the stencil buffer. */
     private currentStencilSource: string;
@@ -161,7 +159,7 @@ export class FrameRenderContext {
      * False by default. Use true when drawing with a simple projection matrix is desired, eg. when drawing a fullscreen quad.
      * @param defines - Additional macros to be injected at the beginning of the shader. Expected format is `['#define XYZ']`, etc.
      */
-    useProgram(name: string, programConfiguration?: ProgramConfiguration | null, forceSimpleProjection: boolean = false, defines: string[] = []): Program<any> {
+    useProgram(name: string, programConfiguration?: ProgramConfiguration | null, forceSimpleProjection: boolean = false, defines: string[] = []): BackendProgram {
         return this.programCache.getProgram({
             name,
             programConfiguration,

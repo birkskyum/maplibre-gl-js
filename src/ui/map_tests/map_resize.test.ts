@@ -42,10 +42,11 @@ describe('resize', () => {
 
         map.resize();
 
-        expect(map.painter.context.gl.deleteFramebuffer).toHaveBeenCalledTimes(1);
-        expect(map.painter.context.gl.deleteTexture).toHaveBeenCalledTimes(1);
+        const gl = map.painter.context.gl as WebGL2RenderingContext;
+        expect(gl.deleteFramebuffer).toHaveBeenCalledTimes(1);
+        expect(gl.deleteTexture).toHaveBeenCalledTimes(1);
         await map.once('idle');
-        expect(map.painter.context.gl.createFramebuffer).toHaveBeenCalledTimes(2);
+        expect(gl.createFramebuffer).toHaveBeenCalledTimes(2);
         map.remove();
     });
 

@@ -12,9 +12,7 @@ import {clamp} from '../../util/util.ts';
 import type {HeatmapStyleLayer} from '../../style/style_layer/heatmap_style_layer.ts';
 import type {Bucket, BucketParameters} from '../bucket.ts';
 import type {CanonicalTileID} from '../../tile/tile_id.ts';
-import type {Context} from '../../webgl/context.ts';
-import type {IndexBuffer} from '../../webgl/index_buffer.ts';
-import type {VertexBuffer} from '../../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendIndexBuffer, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {FeatureStates} from '../../source/source_state.ts';
 import type {ImagePosition} from '../../render/image_atlas.ts';
 import type {VectorTileLayerLike} from '@maplibre/vt-pbf';
@@ -73,9 +71,9 @@ function radiusLevel(radius: number): number {
  */
 export class HeatmapBuffers<LayoutArray extends StructArray> {
     layoutVertexArray: LayoutArray;
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
     indexArray: TriangleIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
     segments: SegmentVector;
     programConfigurations: ProgramConfigurationSet<HeatmapStyleLayer>;
 
@@ -94,7 +92,7 @@ export class HeatmapBuffers<LayoutArray extends StructArray> {
         this.programConfigurations.updatePaintArrays(states, vtLayer, layers, {imagePositions});
     }
 
-    upload(context: Context, attributes: readonly StructArrayMember[]): void {
+    upload(context: BackendContext, attributes: readonly StructArrayMember[]): void {
         if (this.isEmpty()) return;
         if (!this.layoutVertexBuffer) {
             this.layoutVertexBuffer = context.createVertexBuffer(this.layoutVertexArray, attributes);
@@ -204,7 +202,7 @@ export class HeatmapBucket implements Bucket {
             this.fills.programConfigurations.needsUpload;
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         this.points.upload(context, circleLayoutAttributes);
         this.lines.upload(context, lineLayoutAttributes);
         this.fills.upload(context, fillLayoutAttributes);

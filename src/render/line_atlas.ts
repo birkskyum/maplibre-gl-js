@@ -1,7 +1,6 @@
 import {warnOnce} from '../util/util.ts';
 
-import type {Texture} from '../webgl/texture.ts';
-import type {Context} from '../webgl/context.ts';
+import type {BackendContext, BackendTexture} from './backend_context.ts';
 
 type DashRange = {left: number; right: number; isDash: boolean; zeroLength: boolean};
 
@@ -31,7 +30,7 @@ export class LineAtlas {
     data: Uint8Array;
     dashEntry: {[_: string]: DashEntry};
     dirty: boolean;
-    texture: Texture;
+    texture: BackendTexture;
 
     constructor(width: number, height: number) {
         this.width = width;
@@ -197,7 +196,7 @@ export class LineAtlas {
         this.texture = null;
     }
 
-    bind(context: Context): void {
+    bind(context: BackendContext): void {
         if (!this.texture) {
             this.texture = context.createTexture(this, 'alpha');
         } else if (this.dirty) {

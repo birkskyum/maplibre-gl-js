@@ -5,6 +5,7 @@ import type {
 } from '../util/struct_array.ts';
 import type {Program} from './program.ts';
 import type {Context} from './context.ts';
+import type {BackendVertexBuffer} from '../render/backend_context.ts';
 
 /**
  * An Enum for AttributeType
@@ -24,7 +25,7 @@ const AttributeType = {
  * The `VertexBuffer` class turns a `StructArray` into a WebGL buffer. Each member of the StructArray's
  * Struct type is converted to a WebGL attribute.
  */
-export class VertexBuffer {
+export class VertexBuffer implements BackendVertexBuffer {
     length: number;
     attributes: readonly StructArrayMember[];
     itemSize: number;

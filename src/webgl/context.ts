@@ -21,6 +21,7 @@ import type {
     StructArrayMember
 } from '../util/struct_array.ts';
 import type {Color} from '@maplibre/maplibre-gl-style-spec';
+import type {BackendContext} from '../render/backend_context.ts';
 
 type ClearArgs = {
     color?: Color;
@@ -43,7 +44,7 @@ function glRenderFormat(gl: WebGL2RenderingContext, format: RenderTextureFormat)
  * @internal
  * A webgl wrapper class to allow injection, mocking and abstraction
  */
-export class Context {
+export class Context implements BackendContext {
     gl: WebGL2RenderingContext;
 
     currentNumAttributes: number;

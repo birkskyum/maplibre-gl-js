@@ -12,10 +12,9 @@ import {NORTH_POLE_Y, SOUTH_POLE_Y} from './subdivision.ts';
 import {TerrainCoverage, type TerrainCoverageIndex} from './terrain_coverage.ts';
 import {mercatorWorldCoordinateHelper} from '../geo/mercator_coordinate.ts';
 
-import type {Texture} from '../webgl/texture.ts';
+import type {BackendFramebuffer, BackendTexture} from './backend_context.ts';
 import type {LngLat} from '../geo/lng_lat.ts';
 import type {Tile} from '../tile/tile.ts';
-import type {Framebuffer} from '../webgl/framebuffer.ts';
 import type {TileManager} from '../tile/tile_manager.ts';
 import type {TerrainSpecification} from '@maplibre/maplibre-gl-style-spec';
 import type {Painter} from './painter.ts';
@@ -133,10 +132,10 @@ export class Terrain {
     /**
      * holds the framebuffer object in size of the screen to render the depth into a texture.
      */
-    _fbo: Framebuffer;
-    _heightMapFbo: Framebuffer;
-    _fboDepthTexture: Texture;
-    _emptyDepthTexture: Texture;
+    _fbo: BackendFramebuffer;
+    _heightMapFbo: BackendFramebuffer;
+    _fboDepthTexture: BackendTexture;
+    _emptyDepthTexture: BackendTexture;
     /**
      * GL Objects for the terrain-mesh
      * The mesh is a regular mesh, which has the advantage that it can be reused for all tiles.
@@ -146,7 +145,7 @@ export class Terrain {
      * variables for an empty dem texture, which is used while the raster-dem tile is loading.
      */
     _emptyDemUnpack: number[];
-    _emptyDemTexture: Texture;
+    _emptyDemTexture: BackendTexture;
     _emptyDemMatrix: mat4;
     /**
      * as of overzooming of raster-dem tiles in high zoomlevels, this cache contains
@@ -402,7 +401,7 @@ export class Terrain {
      * get a framebuffer as big as the map-div, which will be used to render depth into a texture
      * @returns the frame buffer
      */
-    getFramebuffer(): Framebuffer {
+    getFramebuffer(): BackendFramebuffer {
         const painter = this.painter;
         const width = painter.width / devicePixelRatio;
         const height = painter.height / devicePixelRatio;
@@ -429,7 +428,7 @@ export class Terrain {
      * @param texture - the texture to draw into
      * @returns the frame buffer
      */
-    getHeightMapFramebuffer(texture: WebGLTexture): Framebuffer {
+    getHeightMapFramebuffer(texture: WebGLTexture): BackendFramebuffer {
         this._heightMapFbo ||= this.painter.context.createFramebuffer(1, 1, false, false);
         this._heightMapFbo.colorAttachment.set(texture);
         return this._heightMapFbo;

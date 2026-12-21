@@ -13,6 +13,7 @@ import {restoreNow, setNow} from '../util/time_control.ts';
 import {createMapStore} from '../store/map_state.ts';
 
 import type {ProjectedCamera} from '../camera/projected_camera.ts';
+import type {Context} from '../webgl/context.ts';
 import type {WorldCoordinateHelper} from '../geo/world_types.ts';
 
 describe('render', () => {
@@ -87,7 +88,7 @@ describe('render', () => {
     });
 
     test('flushes before clearing a composite texture sampled in the same frame', () => {
-        const {gl} = painter.context;
+        const gl = painter.context.gl as WebGL2RenderingContext;
         painter.resize(512, 512, 1);
         const frame = new FrameRenderContext({projectedCamera, worldCoordinateHelper, terrain: null, data: renderOptions, context: painter.context, programCache: painter.programCache, currentPass: 'translucent', projection: style.projection});
         const layer = new RasterStyleLayer({id: 'raster', type: 'raster', source: 'tiles'}, {});
@@ -107,9 +108,10 @@ describe('render', () => {
         const frameRenderContext = new FrameRenderContext({projectedCamera, worldCoordinateHelper, terrain: null, data: renderOptions, context: painter.context, programCache: painter.programCache, currentPass: 'translucent', projection: style.projection});
         frameRenderContext.depthRangeFor3D = [0.1, 0.8];
         const render = vi.fn((gl: WebGL2RenderingContext) => {
-            expect(painter.context.depthRange.get()).toEqual([0.1, 0.8]);
-            expect(painter.context.blend.get()).toBe(true);
-            expect(painter.context.blendFunc.get()).toEqual([gl.ONE, gl.ONE_MINUS_SRC_ALPHA]);
+            const context = painter.context as Context;
+            expect(context.depthRange.get()).toEqual([0.1, 0.8]);
+            expect(context.blend.get()).toBe(true);
+            expect(context.blendFunc.get()).toEqual([gl.ONE, gl.ONE_MINUS_SRC_ALPHA]);
         });
         const layer = new CustomStyleLayer({id: 'custom', type: 'custom', renderingMode: '3d', render}, {});
 
@@ -145,7 +147,7 @@ describe('tile texture pool', () => {
 
     function createTexture(painter: Painter, size: number): Texture {
         const image = {width: size, height: size, data: new Uint8Array(size * size * 4)};
-        return new Texture(painter.context, image, 'rgba');
+        return new Texture(painter.context as Context, image, 'rgba');
     }
 
     test('saveTileTexture caps pool size and destroys excess', () => {
@@ -204,7 +206,7 @@ describe('RTT pool', () => {
     });
 
     test('bindRTT lazily creates shared FBO and binds texture', () => {
-        const gl = painter.context.gl;
+        const gl = painter.context.gl as WebGL2RenderingContext;
         expect(gl.createFramebuffer).not.toHaveBeenCalled();
         const obj = painter.acquireRTT(256);
         painter.bindRTT(obj);
@@ -213,7 +215,7 @@ describe('RTT pool', () => {
     });
 
     test('bindRTT resizes shared depth-stencil when size changes', () => {
-        const gl = painter.context.gl;
+        const gl = painter.context.gl as WebGL2RenderingContext;
         const a = painter.acquireRTT(256);
         painter.bindRTT(a);
         expect(gl.renderbufferStorage).toHaveBeenLastCalledWith(gl.RENDERBUFFER, gl.DEPTH_STENCIL, 256, 256);
@@ -239,7 +241,7 @@ describe('RTT pool', () => {
     });
 
     test('destroyRTTResources frees the pool and the shared FBO, and both come back on the next acquire', () => {
-        const gl = painter.context.gl;
+        const gl = painter.context.gl as WebGL2RenderingContext;
         const obj = painter.acquireRTT(256);
         vi.spyOn(obj.texture, 'destroy');
         painter.bindRTT(obj);
@@ -270,7 +272,7 @@ describe('RTT pool', () => {
         painter.destroy();
         const destroyed = objs.filter(o => o.texture.destroy.mock.calls.length > 0).length;
         expect(destroyed).toBe(10);
-        expect(painter.context.gl.deleteFramebuffer).toHaveBeenCalledTimes(1);
+        expect((painter.context.gl as WebGL2RenderingContext).deleteFramebuffer).toHaveBeenCalledTimes(1);
     });
 });
 

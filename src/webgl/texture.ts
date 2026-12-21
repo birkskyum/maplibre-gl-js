@@ -3,6 +3,7 @@ import {premultiplyAlpha} from '../util/image.ts';
 import type {Context} from './context.ts';
 import type {Size} from '../util/image.ts';
 import type {TextureFilter, TextureFormat, TextureMinification, TextureMipmapFilter, TextureWrap} from '../render/texture_settings.ts';
+import type {BackendTexture} from '../render/backend_context.ts';
 
 type DataTextureImage = Size & {
     data: Uint8Array | null;
@@ -46,7 +47,7 @@ function textureImageSize(image: TextureImage): Size {
  * @internal
  * A `Texture` GL related object
  */
-export class Texture {
+export class Texture implements BackendTexture {
     context: Context;
     size: [number, number];
     texture: WebGLTexture;

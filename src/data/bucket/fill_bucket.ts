@@ -9,9 +9,7 @@ import type {
     BucketParameters
 } from '../bucket.ts';
 import type {FillStyleLayer} from '../../style/style_layer/fill_style_layer.ts';
-import type {Context} from '../../webgl/context.ts';
-import type {IndexBuffer} from '../../webgl/index_buffer.ts';
-import type {VertexBuffer} from '../../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendIndexBuffer, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {FeatureStates} from '../../source/source_state.ts';
 import type {ImagePosition} from '../../render/image_atlas.ts';
 import type {VectorTileLayerLike} from '@maplibre/vt-pbf';
@@ -26,13 +24,13 @@ export class FillBucket implements Bucket {
     stateDependentLayerIds: string[];
 
     layoutVertexArray: FillLayoutArray;
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
 
     indexArray: TriangleIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
 
     indexArray2: LineIndexArray;
-    indexBuffer2: IndexBuffer;
+    indexBuffer2: BackendIndexBuffer;
 
     sdfPatterns: Record<string, boolean>;
     programConfigurations: ProgramConfigurationSet<FillStyleLayer>;
@@ -73,7 +71,7 @@ export class FillBucket implements Bucket {
     uploadPending(): boolean {
         return !this.uploaded || this.programConfigurations.needsUpload;
     }
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         if (!this.uploaded) {
             this.layoutVertexBuffer = context.createVertexBuffer(this.layoutVertexArray, layoutAttributes);
             this.indexBuffer = context.createIndexBuffer(this.indexArray);

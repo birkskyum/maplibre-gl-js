@@ -10,7 +10,7 @@ import type {CollisionBoxArray} from './array_types.g.ts';
 import type {Style} from '../style/style.ts';
 import type {TypedStyleLayer} from '../style/style_layer/typed_style_layer.ts';
 import type {FeatureIndex} from './feature_index.ts';
-import type {Context} from '../webgl/context.ts';
+import type {BackendContext} from '../render/backend_context.ts';
 import type {FeatureStates} from '../source/source_state.ts';
 import type {ImagePosition} from '../render/image_atlas.ts';
 import type {CanonicalTileID} from '../tile/tile_id.ts';
@@ -127,7 +127,7 @@ export interface Bucket {
     readonly stateDependentLayerIds: string[];
     update(states: FeatureStates, vtLayer: VectorTileLayerLike, imagePositions: {[_: string]: ImagePosition}, dashPositions: Record<string, DashEntry>): void;
     isEmpty(): boolean;
-    upload(context: Context): void;
+    upload(context: BackendContext): void;
     uploadPending(): boolean;
     /**
      * Release the WebGL resources associated with the buffers. Note that because

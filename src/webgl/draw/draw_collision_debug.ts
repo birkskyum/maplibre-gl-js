@@ -6,8 +6,7 @@ import {collisionCircleLayout} from '../../data/bucket/symbol_attributes.ts';
 import {SegmentVector} from '../../data/segment.ts';
 
 import type {FrameRenderContext} from '../../render/frame_render_context.ts';
-import type {VertexBuffer} from '../vertex_buffer.ts';
-import type {IndexBuffer} from '../index_buffer.ts';
+import type {BackendIndexBuffer, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {SymbolBucket} from '../../data/bucket/symbol_bucket.ts';
 import type {OverscaledTileID} from '../../tile/tile_id.ts';
 import type {StyleLayer} from '../../style/style_layer.ts';
@@ -99,8 +98,8 @@ export function drawCollisionDebug(tileManager: TileManager, layer: StyleLayer, 
         quadTriangles = createQuadTriangles(circleCount);
     }
 
-    const indexBuffer: IndexBuffer = context.createIndexBuffer(quadTriangles, true);
-    const vertexBuffer: VertexBuffer = context.createVertexBuffer(vertexData, collisionCircleLayout.members, true);
+    const indexBuffer: BackendIndexBuffer = context.createIndexBuffer(quadTriangles, true);
+    const vertexBuffer: BackendVertexBuffer = context.createVertexBuffer(vertexData, collisionCircleLayout.members, true);
 
     // Render batches
     for (const batch of tileBatches) {

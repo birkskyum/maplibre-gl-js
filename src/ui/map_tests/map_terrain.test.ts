@@ -331,7 +331,7 @@ describe('renderTerrainHeightMap', () => {
             layers: [],
             terrain: {source: 'dem'}
         }});
-        const gl = map.painter.context.gl;
+        const gl = map.painter.context.gl as WebGL2RenderingContext;
         const texture = gl.createTexture();
         const layer: CustomLayerInterface = {
             id: 'custom',

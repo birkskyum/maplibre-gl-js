@@ -14,10 +14,7 @@ import type {
 import type {LineHeightLayoutArray} from '../array_types.g.ts';
 import type {LineStyleLayer} from '../../style/style_layer/line_style_layer.ts';
 import type {RGBAImage} from '../../util/image.ts';
-import type {Context} from '../../webgl/context.ts';
-import type {Texture} from '../../webgl/texture.ts';
-import type {IndexBuffer} from '../../webgl/index_buffer.ts';
-import type {VertexBuffer} from '../../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendIndexBuffer, BackendTexture, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {FeatureStates} from '../../source/source_state.ts';
 import type {ImagePosition} from '../../render/image_atlas.ts';
 import type {DashEntry} from '../../render/line_atlas.ts';
@@ -35,7 +32,7 @@ export type LineClips = {
 };
 
 type GradientTexture = {
-    texture?: Texture;
+    texture?: BackendTexture;
     gradient?: RGBAImage;
     version?: number;
 };
@@ -57,9 +54,9 @@ export class LineBucket implements Bucket {
     lineClipsArray: LineClips[];
 
     layoutVertexArray: LineLayoutArray;
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
     layoutVertexArray2: LineExtLayoutArray;
-    layoutVertexBuffer2: VertexBuffer;
+    layoutVertexBuffer2: BackendVertexBuffer;
 
     /**
      * Per vertex, how much longer the `line-offset` line is than the line itself up to that vertex, per unit of
@@ -67,14 +64,14 @@ export class LineBucket implements Bucket {
      * the line itself would be squeezed or stretched there. Filled only when a layer draws dashes with an offset.
      */
     offsetDistanceArray?: LineOffsetLayoutArray;
-    offsetDistanceBuffer?: VertexBuffer;
+    offsetDistanceBuffer?: BackendVertexBuffer;
 
     /** The height of each vertex, in meters. Only a bucket whose lines have heights has it. */
     heightArray?: LineHeightLayoutArray;
-    heightBuffer?: VertexBuffer;
+    heightBuffer?: BackendVertexBuffer;
 
     indexArray: TriangleIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
 
     programConfigurations: ProgramConfigurationSet<LineStyleLayer>;
     segments: SegmentVector;
@@ -120,7 +117,7 @@ export class LineBucket implements Bucket {
         return !this.uploaded || this.programConfigurations.needsUpload;
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         if (!this.uploaded) {
             if (this.layoutVertexArray2.length !== 0) {
                 this.layoutVertexBuffer2 = context.createVertexBuffer(this.layoutVertexArray2, layoutAttributesExt);

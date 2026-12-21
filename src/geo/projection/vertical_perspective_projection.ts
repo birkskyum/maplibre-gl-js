@@ -7,7 +7,7 @@ import type {EvaluationParameters} from '../../style/evaluation_parameters.ts';
 import type {Mesh} from '../../render/mesh.ts';
 import type {Projection, TileMeshUsage} from './projection.ts';
 import type {CanonicalTileID} from '../../tile/tile_id.ts';
-import type {Context} from '../../webgl/context.ts';
+import type {BackendContext} from '../../render/backend_context.ts';
 import type {WorldCoordinateHelper} from '../world_types.ts';
 
 export const VerticalPerspectiveShaderDefine = '#define GLOBE';
@@ -90,7 +90,7 @@ export class VerticalPerspectiveProjection implements Projection {
         return `${options.granularity.toString(36)}_${options.generateBorders ? 'b' : ''}${options.extendToNorthPole ? 'n' : ''}${options.extendToSouthPole ? 's' : ''}`;
     }
 
-    public getMeshFromTileID(context: Context, canonical: CanonicalTileID, hasBorder: boolean, allowPoles: boolean, usage: TileMeshUsage): Mesh {
+    public getMeshFromTileID(context: BackendContext, canonical: CanonicalTileID, hasBorder: boolean, allowPoles: boolean, usage: TileMeshUsage): Mesh {
         // Stencil granularity must match fill granularity
         const granularityConfig = usage === 'stencil' ? granularitySettingsGlobe.stencil : granularitySettingsGlobe.tile;
         const granularity = granularityConfig.getGranularityForZoomLevel(canonical.z);
@@ -104,7 +104,7 @@ export class VerticalPerspectiveProjection implements Projection {
         });
     }
 
-    private _getMesh(context: Context, options: CreateTileMeshOptions): Mesh {
+    private _getMesh(context: BackendContext, options: CreateTileMeshOptions): Mesh {
         const key = this._getMeshKey(options);
 
         if (key in this._tileMeshCache) {

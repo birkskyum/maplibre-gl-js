@@ -13,7 +13,7 @@ import {
 import {mat2} from 'gl-matrix';
 import {createTileMeshWithBuffers} from '../util/create_tile_mesh.ts';
 
-import type {Texture} from '../webgl/texture.ts';
+import type {BackendContext, BackendTexture} from '../render/backend_context.ts';
 import type {Source} from './source.ts';
 import type {MercatorCoordinate} from '../geo/mercator_coordinate.ts';
 import type {CanvasSourceSpecification} from './canvas_source.ts';
@@ -25,7 +25,6 @@ import type {
     VideoSourceSpecification
 } from '@maplibre/maplibre-gl-style-spec';
 import type Point from '@mapbox/point-geometry';
-import type {Context} from '../webgl/context.ts';
 import type {Mesh} from '../render/mesh.ts';
 
 /**
@@ -203,7 +202,7 @@ export class ImageSource extends Evented<SourceEventType> implements Source {
     options: any;
     dispatcher: Dispatcher;
     map: Map;
-    texture: Texture | null;
+    texture: BackendTexture | null;
     image: ImageSourceImage;
     tileID: CanonicalTileID;
     tileCoords: Point[];
@@ -334,7 +333,7 @@ export class ImageSource extends Evented<SourceEventType> implements Source {
      *
      * A projection that subdivides its own tile meshes already does this, so it keeps them.
      */
-    getMesh(context: Context, projectionSubdividesTiles: boolean): Mesh | null {
+    getMesh(context: BackendContext, projectionSubdividesTiles: boolean): Mesh | null {
         if (!this._subdividedQuad || projectionSubdividesTiles) {
             return null;
         }

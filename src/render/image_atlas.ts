@@ -7,6 +7,7 @@ import potpack from 'potpack';
 import type {TextFit} from '../style/style_image.ts';
 import type {StyleImage} from '../style/style_image.ts';
 import type {ImageManager} from './image_manager.ts';
+import type {BackendTexture} from './backend_context.ts';
 import type {Texture} from '../webgl/texture.ts';
 import type {Rect} from './glyph_atlas.ts';
 import type {GetImagesResponse} from '../util/actor_messages.ts';
@@ -165,7 +166,7 @@ export class ImageAtlas {
      * those updates have to be part of the version this call catches up with - otherwise an
      * animated image would always be uploaded a frame late.
      */
-    patchUpdatedImages(imageManager: ImageManager, texture: Texture): void {
+    patchUpdatedImages(imageManager: ImageManager, texture: BackendTexture): void {
         imageManager.dispatchRenderCallbacks(this.haveRenderCallbacks);
 
         if (this.patchedUpdateVersion === imageManager.updateVersion) return;
@@ -179,7 +180,7 @@ export class ImageAtlas {
         }
     }
 
-    patchUpdatedImage(position: ImagePosition, image: StyleImage, texture: Texture): void {
+    patchUpdatedImage(position: ImagePosition, image: StyleImage, texture: BackendTexture): void {
         if (!position || !image) return;
 
         if (!position.needsFirstWebGLRender && position.version === image.version) return;
@@ -194,9 +195,10 @@ export class ImageAtlas {
         }
 
         const {width, height} = image.data;
-        texture.context.setCustomLayerDefaults();
-        data.renderWithWebGL({gl: texture.context.gl, texture: texture.texture, x, y, width, height});
-        texture.context.setDirty();
+        const {context} = texture as Texture;
+        context.setCustomLayerDefaults();
+        data.renderWithWebGL({gl: context.gl, texture: texture.texture, x, y, width, height});
+        context.setDirty();
     }
 
 }

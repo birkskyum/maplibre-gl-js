@@ -1,13 +1,12 @@
 import type {SegmentVector} from '../data/segment.ts';
-import type {VertexBuffer} from '../webgl/vertex_buffer.ts';
-import type {IndexBuffer} from '../webgl/index_buffer.ts';
+import type {BackendIndexBuffer, BackendVertexBuffer} from './backend_context.ts';
 
 export class Mesh {
-    vertexBuffer: VertexBuffer;
-    indexBuffer: IndexBuffer;
+    vertexBuffer: BackendVertexBuffer;
+    indexBuffer: BackendIndexBuffer;
     segments: SegmentVector;
 
-    constructor(vertexBuffer: VertexBuffer, indexBuffer: IndexBuffer, segments: SegmentVector) {
+    constructor(vertexBuffer: BackendVertexBuffer, indexBuffer: BackendIndexBuffer, segments: SegmentVector) {
         this.vertexBuffer = vertexBuffer;
         this.indexBuffer = indexBuffer;
         this.segments = segments;

@@ -8,7 +8,7 @@ import {SubdivisionGranularitySetting} from '../../render/subdivision_granularit
 import {mercatorWorldCoordinateHelper} from '../mercator_coordinate.ts';
 
 import type {ProjectionSpecification} from '@maplibre/maplibre-gl-style-spec';
-import type {Context} from '../../webgl/context.ts';
+import type {BackendContext} from '../../render/backend_context.ts';
 import type {CanonicalTileID} from '../../tile/tile_id.ts';
 import type {Projection, TileMeshUsage} from './projection.ts';
 import type {WorldCoordinateHelper} from '../world_types.ts';
@@ -83,7 +83,7 @@ export class MercatorProjection implements Projection {
         this._cachedMesh = null;
     }
 
-    public getMeshFromTileID(context: Context, _tileID: CanonicalTileID, _hasBorder: boolean, _allowPoles: boolean, _usage: TileMeshUsage): Mesh {
+    public getMeshFromTileID(context: BackendContext, _tileID: CanonicalTileID, _hasBorder: boolean, _allowPoles: boolean, _usage: TileMeshUsage): Mesh {
         if (this._cachedMesh) {
             return this._cachedMesh;
         }

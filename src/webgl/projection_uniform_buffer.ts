@@ -1,6 +1,7 @@
 import {UBO_BINDINGS, UniformBuffer, std140Layout} from './uniform_buffer.ts';
 
 import type {Context} from './context.ts';
+import type {BackendContext} from '../render/backend_context.ts';
 import type {ProjectionData, RendererProjectionData} from '../geo/projection/projection_data.ts';
 
 const layout = std140Layout([
@@ -57,7 +58,7 @@ export function bindProjectionUniformBuffer(context: Context, projectionData: Pr
     updateProjectionUniformBuffer(buffer, projectionData);
 }
 
-export function releaseProjectionUniformBuffers(context: Context): void {
+export function releaseProjectionUniformBuffers(context: BackendContext): void {
     context.freeProjectionUniformBuffers.push(...context.keyedProjectionUniformBuffers.values());
     context.keyedProjectionUniformBuffers.clear();
 }

@@ -5,15 +5,14 @@ import {warnOnce} from '../../util/util.ts';
 import {RGBAImage} from '../../util/image.ts';
 import {packDEMData} from '../../data/dem_data.ts';
 
-import type {Texture} from '../../webgl/texture.ts';
-import type {Context} from '../../webgl/context.ts';
+import type {BackendContext, BackendTexture} from '../../render/backend_context.ts';
 import type {Transitionable, Transitioning, PossiblyEvaluated} from '../properties.ts';
 import type {ColorReliefPaintProps} from './color_relief_style_layer_properties.g.ts';
 
 export const isColorReliefStyleLayer = (layer: StyleLayer): layer is ColorReliefStyleLayer => layer.type === 'color-relief';
 
 export type ColorRamp = {elevationStops: number[]; colorStops: Color[]};
-export type ColorRampTextures = {elevationTexture: Texture; colorTexture: Texture};
+export type ColorRampTextures = {elevationTexture: BackendTexture; colorTexture: BackendTexture};
 
 export class ColorReliefStyleLayer extends StyleLayer {
     colorRampExpression: StylePropertyExpression;
@@ -83,7 +82,7 @@ export class ColorReliefStyleLayer extends StyleLayer {
         this.colorRampTextures = null;
     }
 
-    getColorRampTextures(context: Context, maxLength: number, unpackVector: number[]): ColorRampTextures {
+    getColorRampTextures(context: BackendContext, maxLength: number, unpackVector: number[]): ColorRampTextures {
         if (this.colorRampTextures && !this._colorRampChanged()) {
             return this.colorRampTextures;
         }

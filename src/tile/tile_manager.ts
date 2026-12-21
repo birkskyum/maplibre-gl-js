@@ -21,7 +21,7 @@ import {MapSourceDataEvent, type SourceEventType} from '../ui/events.ts';
 import {getCameraMath} from '../camera/camera_math_factory.ts';
 
 import type Point from '@mapbox/point-geometry';
-import type {Context} from '../webgl/context.ts';
+import type {BackendContext} from '../render/backend_context.ts';
 import type {Source} from '../source/source.ts';
 import type {Map} from '../ui/map.ts';
 import type {Style} from '../style/style.ts';
@@ -239,7 +239,7 @@ export class TileManager extends Evented<SourceEventType> {
         return this._source.serialize();
     }
 
-    prepare(context: Context): void {
+    prepare(context: BackendContext): void {
         if  (this._source.prepare) {
             this._source.prepare();
         }

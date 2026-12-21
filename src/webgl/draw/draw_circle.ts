@@ -8,13 +8,11 @@ import {getCameraMath} from '../../camera/camera_math_factory.ts';
 
 import type {FrameRenderContext} from '../../render/frame_render_context.ts';
 import type {OverscaledTileID} from '../../tile/tile_id.ts';
-import type {Program} from '../program.ts';
+import type {BackendIndexBuffer, BackendProgram, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {TileManager} from '../../tile/tile_manager.ts';
 import type {CircleStyleLayer} from '../../style/style_layer/circle_style_layer.ts';
 import type {CircleBucket} from '../../data/bucket/circle_bucket.ts';
 import type {ProgramConfiguration} from '../../data/program_configuration.ts';
-import type {VertexBuffer} from '../vertex_buffer.ts';
-import type {IndexBuffer} from '../index_buffer.ts';
 import type {UniformValues} from '../uniform_binding.ts';
 import type {CircleUniformsType} from '../program/circle_program.ts';
 import type {TerrainData} from '../../render/terrain.ts';
@@ -22,9 +20,9 @@ import type {ProjectionData} from '../../geo/projection/projection_data.ts';
 
 type TileRenderState = {
     programConfiguration: ProgramConfiguration;
-    program: Program<any>;
-    layoutVertexBuffer: VertexBuffer;
-    indexBuffer: IndexBuffer;
+    program: BackendProgram;
+    layoutVertexBuffer: BackendVertexBuffer;
+    indexBuffer: BackendIndexBuffer;
     uniformValues: UniformValues<CircleUniformsType>;
     terrainData: TerrainData;
     projectionData: ProjectionData;

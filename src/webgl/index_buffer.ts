@@ -2,12 +2,13 @@
 import type {StructArray} from '../util/struct_array.ts';
 import type {TriangleIndexArray, LineIndexArray, LineStripIndexArray} from '../data/index_array_type.ts';
 import type {Context} from './context.ts';
+import type {BackendIndexBuffer} from '../render/backend_context.ts';
 
 /**
  * @internal
  * an index buffer class
  */
-export class IndexBuffer {
+export class IndexBuffer implements BackendIndexBuffer {
     context: Context;
     buffer: WebGLBuffer;
     dynamicDraw: boolean;

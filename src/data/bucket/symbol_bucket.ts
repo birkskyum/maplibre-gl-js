@@ -31,9 +31,7 @@ import type {Formatted, ResolvedImage} from '@maplibre/maplibre-gl-style-spec';
 import type {CollisionBoxArray, CollisionBox, SymbolInstance} from '../array_types.g.ts';
 import type {StructArray, StructArrayMember, ViewType} from '../../util/struct_array.ts';
 import type {SymbolStyleLayer} from '../../style/style_layer/symbol_style_layer.ts';
-import type {Context} from '../../webgl/context.ts';
-import type {IndexBuffer} from '../../webgl/index_buffer.ts';
-import type {VertexBuffer} from '../../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendIndexBuffer, BackendVertexBuffer} from '../../render/backend_context.ts';
 import type {SymbolQuad} from '../../symbol/quads.ts';
 import type {SizeData} from '../../symbol/symbol_size.ts';
 import type {FeatureStates} from '../../source/source_state.ts';
@@ -137,23 +135,23 @@ function addDynamicAttributes(dynamicLayoutVertexArray: StructArray, p: Point, a
 
 export class SymbolBuffers {
     layoutVertexArray: SymbolLayoutArray;
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
 
     indexArray: TriangleIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
 
     programConfigurations: ProgramConfigurationSet<SymbolStyleLayer>;
     segments: SegmentVector;
 
     dynamicLayoutVertexArray: SymbolDynamicLayoutArray;
-    dynamicLayoutVertexBuffer: VertexBuffer;
+    dynamicLayoutVertexBuffer: BackendVertexBuffer;
 
     opacityVertexArray: SymbolOpacityArray;
-    opacityVertexBuffer: VertexBuffer;
+    opacityVertexBuffer: BackendVertexBuffer;
     hasVisibleVertices: boolean;
 
     collisionVertexArray: CollisionVertexArray;
-    collisionVertexBuffer: VertexBuffer;
+    collisionVertexBuffer: BackendVertexBuffer;
 
     placedSymbolArray: PlacedSymbolArray;
 
@@ -175,7 +173,7 @@ export class SymbolBuffers {
             this.opacityVertexArray.length === 0;
     }
 
-    upload(context: Context, dynamicIndexBuffer: boolean, upload?: boolean, update?: boolean): void {
+    upload(context: BackendContext, dynamicIndexBuffer: boolean, upload?: boolean, update?: boolean): void {
         if (this.isEmpty()) {
             return;
         }
@@ -210,15 +208,15 @@ register('SymbolBuffers', SymbolBuffers);
 class CollisionBuffers {
     layoutVertexArray: StructArray;
     layoutAttributes: StructArrayMember[];
-    layoutVertexBuffer: VertexBuffer;
+    layoutVertexBuffer: BackendVertexBuffer;
 
     indexArray: TriangleIndexArray | LineIndexArray;
-    indexBuffer: IndexBuffer;
+    indexBuffer: BackendIndexBuffer;
 
     segments: SegmentVector;
 
     collisionVertexArray: CollisionVertexArray;
-    collisionVertexBuffer: VertexBuffer;
+    collisionVertexBuffer: BackendVertexBuffer;
 
     constructor(LayoutArray: {
         new (...args: any): StructArray;
@@ -234,7 +232,7 @@ class CollisionBuffers {
         this.collisionVertexArray = new CollisionVertexArray();
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         this.layoutVertexBuffer = context.createVertexBuffer(this.layoutVertexArray, this.layoutAttributes);
         this.indexBuffer = context.createIndexBuffer(this.indexArray);
         this.collisionVertexBuffer = context.createVertexBuffer(this.collisionVertexArray, collisionVertexAttributes.members, true);
@@ -411,7 +409,7 @@ export class SymbolBucket implements Bucket {
         return !this.uploaded || this.text.programConfigurations.needsUpload || this.icon.programConfigurations.needsUpload;
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         if (!this.uploaded && this.hasDebugData()) {
             this.textCollisionBox.upload(context);
             this.iconCollisionBox.upload(context);

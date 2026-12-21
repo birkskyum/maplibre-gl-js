@@ -15,7 +15,7 @@ import type {Context} from '../webgl/context.ts';
 import type {TypedStyleLayer} from '../style/style_layer/typed_style_layer.ts';
 import type {CrossfadeParameters} from '../style/evaluation_parameters.ts';
 import type {StructArray, StructArrayMember} from '../util/struct_array.ts';
-import type {VertexBuffer} from '../webgl/vertex_buffer.ts';
+import type {BackendContext, BackendVertexBuffer} from '../render/backend_context.ts';
 import type {ImagePosition} from '../render/image_atlas.ts';
 import type {
     Feature,
@@ -96,7 +96,7 @@ interface AttributeBinder {
         featureState: FeatureState,
         options: PaintOptions
     ): void;
-    upload(a: Context): void;
+    upload(a: BackendContext): void;
     destroy(): void;
 }
 
@@ -204,7 +204,7 @@ class SourceExpressionBinder implements AttributeBinder {
 
     paintVertexArray: StructArray;
     paintVertexAttributes: StructArrayMember[];
-    paintVertexBuffer: VertexBuffer;
+    paintVertexBuffer: BackendVertexBuffer;
 
     constructor(expression: SourceExpression, names: string[], type: string, PaintVertexArray: {
         new (...args: any): StructArray;
@@ -247,7 +247,7 @@ class SourceExpressionBinder implements AttributeBinder {
         }
     }
 
-    upload(context: Context) {
+    upload(context: BackendContext) {
         if (this.paintVertexArray?.arrayBuffer.byteLength) {
             if (this.paintVertexBuffer?.buffer) {
                 this.paintVertexBuffer.updateData(this.paintVertexArray);
@@ -274,7 +274,7 @@ class CompositeExpressionBinder implements AttributeBinder, UniformBinder {
 
     paintVertexArray: StructArray;
     paintVertexAttributes: StructArrayMember[];
-    paintVertexBuffer: VertexBuffer;
+    paintVertexBuffer: BackendVertexBuffer;
 
     constructor(expression: CompositeExpression, names: string[], type: string, useIntegerZoom: boolean, zoom: number, PaintVertexArray: {
         new (...args: any): StructArray;
@@ -323,7 +323,7 @@ class CompositeExpressionBinder implements AttributeBinder, UniformBinder {
         }
     }
 
-    upload(context: Context) {
+    upload(context: BackendContext) {
         if (this.paintVertexArray?.arrayBuffer.byteLength) {
             if (this.paintVertexBuffer?.buffer) {
                 this.paintVertexBuffer.updateData(this.paintVertexArray);
@@ -359,8 +359,8 @@ abstract class CrossFadedBinder<T> implements AttributeBinder {
 
     zoomInPaintVertexArray: StructArray;
     zoomOutPaintVertexArray: StructArray;
-    zoomInPaintVertexBuffer: VertexBuffer;
-    zoomOutPaintVertexBuffer: VertexBuffer;
+    zoomInPaintVertexBuffer: BackendVertexBuffer;
+    zoomOutPaintVertexBuffer: BackendVertexBuffer;
     paintVertexAttributes: StructArrayMember[];
 
     constructor(expression: CompositeExpression, type: string, useIntegerZoom: boolean, zoom: number, PaintVertexArray: {
@@ -415,7 +415,7 @@ abstract class CrossFadedBinder<T> implements AttributeBinder {
         }
     }
 
-    upload(context: Context) {
+    upload(context: BackendContext) {
         if (this.zoomInPaintVertexArray?.arrayBuffer.byteLength && this.zoomOutPaintVertexArray?.arrayBuffer.byteLength) {
             const attributes = this.getVertexAttributes();
             this.zoomInPaintVertexBuffer = context.createVertexBuffer(this.zoomInPaintVertexArray, attributes, this.expression.isStateDependent);
@@ -496,7 +496,7 @@ export class ProgramConfiguration {
     binders: {[_: string]: AttributeBinder | UniformBinder};
     cacheKey: string;
 
-    _buffers: VertexBuffer[];
+    _buffers: BackendVertexBuffer[];
 
     constructor(layer: TypedStyleLayer, zoom: number, filterProperties: (_: string) => boolean) {
         this.binders = {};
@@ -642,7 +642,7 @@ export class ProgramConfiguration {
         return uniforms;
     }
 
-    getPaintVertexBuffers(): VertexBuffer[] {
+    getPaintVertexBuffers(): BackendVertexBuffer[] {
         return this._buffers;
     }
 
@@ -686,7 +686,7 @@ export class ProgramConfiguration {
         }
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         for (const property in this.binders) {
             const binder = this.binders[property];
             if (binder instanceof SourceExpressionBinder || binder instanceof CompositeExpressionBinder || binder instanceof CrossFadedBinder)
@@ -743,7 +743,7 @@ export class ProgramConfigurationSet<Layer extends TypedStyleLayer> {
         return this.programConfigurations[layerId];
     }
 
-    upload(context: Context): void {
+    upload(context: BackendContext): void {
         if (!this.needsUpload) return;
         for (const layerId in this.programConfigurations) {
             this.programConfigurations[layerId].upload(context);

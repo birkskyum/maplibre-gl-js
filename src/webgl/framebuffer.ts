@@ -2,12 +2,13 @@ import {ColorAttachment, DepthAttachment, DepthStencilAttachment} from './value.
 
 import type {Context} from './context.ts';
 import type {RenderTextureFormat, TextureFilter} from '../render/texture_settings.ts';
+import type {BackendFramebuffer} from '../render/backend_context.ts';
 
 /**
  * @internal
  * A framebuffer holder object
  */
-export class Framebuffer {
+export class Framebuffer implements BackendFramebuffer {
     context: Context;
     width: number;
     height: number;

@@ -3,24 +3,14 @@ import {Program} from './program.ts';
 import {programUniforms} from './program/program_uniforms.ts';
 
 import type {Context} from './context.ts';
-import type {ProgramConfiguration} from '../data/program_configuration.ts';
 import type {UniformBindings} from './uniform_binding.ts';
-import type {ProjectionShaderVariant} from '../render/frame_render_context.ts';
-
-type ProgramVariant = {
-    name: string;
-    programConfiguration?: ProgramConfiguration | null;
-    projectionShaderVariant: ProjectionShaderVariant;
-    showOverdrawInspector: boolean;
-    useTerrain: boolean;
-    defines: string[];
-};
+import type {BackendProgramCache, ProgramVariant} from '../render/backend_context.ts';
 
 /**
  * @internal
  * Compiles each shader variant the first time it is asked for and deletes all of them on destroy.
  */
-export class ProgramCache {
+export class ProgramCache implements BackendProgramCache {
     private readonly context: Context;
     /** Every compiled program, in the order they were compiled. */
     private compiled: Array<Program<UniformBindings>> = [];

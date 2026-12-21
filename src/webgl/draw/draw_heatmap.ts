@@ -24,10 +24,8 @@ import {PosArray, TriangleIndexArray} from '../../data/array_types.g.ts';
 import {SegmentVector} from '../../data/segment.ts';
 import posAttributes from '../../data/pos_attributes.ts';
 
-import type {Texture} from '../texture.ts';
+import type {BackendContext, BackendFramebuffer, BackendTexture} from '../../render/backend_context.ts';
 import type {FrameRenderContext} from '../../render/frame_render_context.ts';
-import type {Context} from '../context.ts';
-import type {Framebuffer} from '../framebuffer.ts';
 import type {Tile} from '../../tile/tile.ts';
 import type {Painter} from '../../render/painter.ts';
 import type {TileManager} from '../../tile/tile_manager.ts';
@@ -123,7 +121,7 @@ const MAX_GROUND_SCALE = 8;
  * of tile coordinates that lies past its edge, about four tiles, up to the two coordinates that mark
  * a vertex at a pole, -32768 and 32767.
  */
-const pastWorldEdgeMeshes = new WeakMap<Context, {north: Mesh; south: Mesh}>();
+const pastWorldEdgeMeshes = new WeakMap<BackendContext, {north: Mesh; south: Mesh}>();
 
 /** One of the blurs that a layer's polygons are drawn with. */
 type PolygonBlur = {
@@ -188,7 +186,7 @@ export function drawHeatmap(painter: Painter, tileManager: TileManager, layer: H
 }
 
 /** Additive blending, which is what turns overlapping kernels into a density. */
-function additiveColorMode(context: Context): ColorMode {
+function additiveColorMode(context: BackendContext): ColorMode {
     const gl = context.gl;
     return new ColorMode([gl.ONE, gl.ONE], Color.transparent, [true, true, true, true]);
 }
@@ -366,7 +364,7 @@ function exactPolygonBlur(radius: number): PolygonBlurLadder {
  * Draws the polygons of `buckets` into `target`, through one blur for each of `polygonBlurs` that
  * follows the ground scale, and frees the textures of any blur the frame did not use.
  */
-function drawPolygonDensityFlat(painter: Painter, layer: HeatmapStyleLayer, buckets: ReturnType<typeof bucketsToDraw>, target: Framebuffer, frameRenderContext: FrameRenderContext) {
+function drawPolygonDensityFlat(painter: Painter, layer: HeatmapStyleLayer, buckets: ReturnType<typeof bucketsToDraw>, target: BackendFramebuffer, frameRenderContext: FrameRenderContext) {
     const withPolygons = buckets.filter(({bucket}) => bucket.fills.segments.get().length > 0);
     const usedFramebuffers = new Set<string>();
     if (withPolygons.length) {
@@ -391,7 +389,7 @@ function drawPolygonDensityFlat(painter: Painter, layer: HeatmapStyleLayer, buck
  * it as it is. On terrain a Mercator tile's ground is raised only at its corners, as each polygon
  * is raised only at its own vertices.
  */
-function drawGroundScale(painter: Painter, layer: HeatmapStyleLayer, usedFramebuffers: Set<string>, frameRenderContext: FrameRenderContext): Framebuffer {
+function drawGroundScale(painter: Painter, layer: HeatmapStyleLayer, usedFramebuffers: Set<string>, frameRenderContext: FrameRenderContext): BackendFramebuffer {
     const context = frameRenderContext.context;
     const gl = context.gl;
     const projectedCamera = frameRenderContext.projectedCamera;
@@ -426,7 +424,7 @@ function drawGroundScale(painter: Painter, layer: HeatmapStyleLayer, usedFramebu
 }
 
 /** Returns the quads of `pastWorldEdgeMeshes` for `context`, creating them the first time. */
-function getPastWorldEdgeMeshes(context: Context): {north: Mesh; south: Mesh} {
+function getPastWorldEdgeMeshes(context: BackendContext): {north: Mesh; south: Mesh} {
     let meshes = pastWorldEdgeMeshes.get(context);
     if (!meshes) {
         meshes = {north: createTileStripMesh(context, -32767, 0), south: createTileStripMesh(context, EXTENT, 32766)};
@@ -436,7 +434,7 @@ function getPastWorldEdgeMeshes(context: Context): {north: Mesh; south: Mesh} {
 }
 
 /** Returns a quad as wide as a tile, from tile coordinate `top` down to `bottom`. */
-function createTileStripMesh(context: Context, top: number, bottom: number): Mesh {
+function createTileStripMesh(context: BackendContext, top: number, bottom: number): Mesh {
     const vertices = new PosArray();
     vertices.emplaceBack(0, top);
     vertices.emplaceBack(EXTENT, top);
@@ -474,7 +472,7 @@ function largestGroundScale(camera: ProjectedCamera): number {
  * short where the spread is widest, `largestScale` times that. All of them reach past the screen by
  * as much as the blur does.
  */
-function drawPolygonBlur(painter: Painter, layer: HeatmapStyleLayer, buckets: ReturnType<typeof bucketsToDraw>, ladder: PolygonBlurLadder, blur: PolygonBlur, groundScale: Framebuffer, largestScale: number, target: Framebuffer, usedFramebuffers: Set<string>, frameRenderContext: FrameRenderContext) {
+function drawPolygonBlur(painter: Painter, layer: HeatmapStyleLayer, buckets: ReturnType<typeof bucketsToDraw>, ladder: PolygonBlurLadder, blur: PolygonBlur, groundScale: BackendFramebuffer, largestScale: number, target: BackendFramebuffer, usedFramebuffers: Set<string>, frameRenderContext: FrameRenderContext) {
     const context = frameRenderContext.context;
     const gl = context.gl;
     const sigma = blur.radius / 3 * frameRenderContext.data.pixelRatio;
@@ -537,7 +535,7 @@ function finerPolygonTextureSize(painter: Painter, scale: number, {screenShare}:
  * Returns the texture of `size` that polygons are drawn into (`area`), averaged down to
  * (`coverage`) or blurred through (`blur`), and adds its key to `usedFramebuffers`.
  */
-function polygonFramebuffer(layer: HeatmapStyleLayer, kind: 'area' | 'coverage' | 'blur', {width, height}: PolygonTextureSize, usedFramebuffers: Set<string>, context: Context): Framebuffer {
+function polygonFramebuffer(layer: HeatmapStyleLayer, kind: 'area' | 'coverage' | 'blur', {width, height}: PolygonTextureSize, usedFramebuffers: Set<string>, context: BackendContext): BackendFramebuffer {
     const key = `${POLYGON_FBO_PREFIX}${kind}-${width}x${height}`;
     usedFramebuffers.add(key);
     const existing = layer.heatmapFbos.get(key);
@@ -565,7 +563,7 @@ function polygonAreaScale(scale: number): number {
  * Averages `source` down into `destination`, a coarser texture of the same screen, each texel of
  * `destination` taking the mean of the part of `source` it spans.
  */
-function averagePolygonCoverage(painter: Painter, layer: HeatmapStyleLayer, source: Framebuffer, destination: Framebuffer, frameRenderContext: FrameRenderContext) {
+function averagePolygonCoverage(painter: Painter, layer: HeatmapStyleLayer, source: BackendFramebuffer, destination: BackendFramebuffer, frameRenderContext: FrameRenderContext) {
     const context = frameRenderContext.context;
     const gl = context.gl;
     useFramebuffer(context, destination);
@@ -607,7 +605,7 @@ function releasePolygonFramebuffers(layer: HeatmapStyleLayer, keep: ReadonlySet<
  * `screenShare` of `coverage` and `scratch`, and that part alone is added into `target`; in the
  * margin around it, the ground scale is taken to be the one at the nearest edge of the screen.
  */
-function blurPolygonCoverage(painter: Painter, layer: HeatmapStyleLayer, coverage: Framebuffer, scratch: Framebuffer, groundScale: Framebuffer, target: Framebuffer, sigma: number, screenShare: [number, number], frameRenderContext: FrameRenderContext) {
+function blurPolygonCoverage(painter: Painter, layer: HeatmapStyleLayer, coverage: BackendFramebuffer, scratch: BackendFramebuffer, groundScale: BackendFramebuffer, target: BackendFramebuffer, sigma: number, screenShare: [number, number], frameRenderContext: FrameRenderContext) {
     const context = frameRenderContext.context;
     const gl = context.gl;
     const program = frameRenderContext.useProgram('heatmapBlur');
@@ -616,7 +614,7 @@ function blurPolygonCoverage(painter: Painter, layer: HeatmapStyleLayer, coverag
     context.activeTexture.set(gl.TEXTURE1);
     groundScale.bindColorTexture();
 
-    const pass = (source: Framebuffer, destination: Framebuffer, step: [number, number], axis: [number, number], imageShare: [number, number], targetShare: [number, number], colorMode: Readonly<ColorMode>) => {
+    const pass = (source: BackendFramebuffer, destination: BackendFramebuffer, step: [number, number], axis: [number, number], imageShare: [number, number], targetShare: [number, number], colorMode: Readonly<ColorMode>) => {
         useFramebuffer(context, destination);
         context.activeTexture.set(gl.TEXTURE0);
         source.bindColorTexture();
@@ -758,7 +756,7 @@ function renderHeatmapTerrain(painter: Painter, layer: HeatmapStyleLayer, coord:
     layer.heatmapFbos.delete(tileKey);
 }
 
-function bindFramebuffer(context: Context, painter: Painter, layer: HeatmapStyleLayer) {
+function bindFramebuffer(context: BackendContext, painter: Painter, layer: HeatmapStyleLayer) {
     const gl = context.gl;
     context.activeTexture.set(gl.TEXTURE1);
 
@@ -784,7 +782,7 @@ function bindFramebuffer(context: Context, painter: Painter, layer: HeatmapStyle
 }
 
 /** Returns the layer's framebuffer under `key`, creating it, or replacing one of another size. */
-function layerFramebuffer(context: Context, layer: HeatmapStyleLayer, key: string, width: number, height: number, format: RenderTextureFormat = 'r16float'): Framebuffer {
+function layerFramebuffer(context: BackendContext, layer: HeatmapStyleLayer, key: string, width: number, height: number, format: RenderTextureFormat = 'r16float'): BackendFramebuffer {
     let fbo = layer.heatmapFbos.get(key);
     if (fbo?.width === width && fbo.height === height) return fbo;
 
@@ -794,18 +792,18 @@ function layerFramebuffer(context: Context, layer: HeatmapStyleLayer, key: strin
     return fbo;
 }
 
-function useFramebuffer(context: Context, fbo: Framebuffer) {
+function useFramebuffer(context: BackendContext, fbo: BackendFramebuffer) {
     context.bindFramebuffer.set(fbo.framebuffer);
     context.viewport.set([0, 0, fbo.width, fbo.height]);
 }
 
-function createHeatmapFbo(context: Context, width: number, height: number, format: RenderTextureFormat = 'r16float'): Framebuffer {
+function createHeatmapFbo(context: BackendContext, width: number, height: number, format: RenderTextureFormat = 'r16float'): BackendFramebuffer {
     const fbo = context.createFramebuffer(width, height, false, false);
     fbo.createColorAttachment(format, 'linear');
     return fbo;
 }
 
-function getColorRampTexture(context: Context, layer: HeatmapStyleLayer): Texture {
+function getColorRampTexture(context: BackendContext, layer: HeatmapStyleLayer): BackendTexture {
     layer.colorRampTexture ||= context.createTexture(layer.colorRamp, 'rgba');
     return layer.colorRampTexture;
 }

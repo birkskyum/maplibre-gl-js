@@ -5,7 +5,7 @@ import {NORTH_POLE_Y, SOUTH_POLE_Y} from '../render/subdivision.ts';
 import {EXTENT} from '../data/extent.ts';
 import posAttributes from '../data/pos_attributes.ts';
 
-import type {Context} from '../webgl/context.ts';
+import type {BackendContext} from '../render/backend_context.ts';
 
 /**
  * The size of border region for stencil masks, in internal tile coordinates.
@@ -77,7 +77,7 @@ export type IndicesType = '32bit' | '16bit' | undefined;
  * @param options - Specify options for tile mesh creation such as granularity or border.
  * @returns The mesh vertices and indices, already allocated and uploaded into WebGL buffers.
  */
-export function createTileMeshWithBuffers(context: Context, options: CreateTileMeshOptions): Mesh {
+export function createTileMeshWithBuffers(context: BackendContext, options: CreateTileMeshOptions): Mesh {
     const tileMesh = createTileMesh(options, '16bit');
     const vertices = PosArray.deserialize({
         arrayBuffer: tileMesh.vertices,

@@ -736,7 +736,7 @@ async function getImageFromStyle(styleForTest: StyleWithTestData, page: Page): P
         if (options.showOverdrawInspector) map.showOverdrawInspector = true;
         if (options.showPadding) map.showPadding = true;
 
-        const gl = map.painter.context.gl;
+        const gl = map.painter.context.gl as WebGL2RenderingContext;
 
         await map.once('load');
         if (options.collisionDebug) {

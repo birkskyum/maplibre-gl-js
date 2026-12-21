@@ -18,6 +18,7 @@ import type {UniformBindings, UniformValues, UniformLocations} from './uniform_b
 import type {BinderUniform} from '../data/program_configuration.ts';
 import type {TerrainData} from '../render/terrain.ts';
 import type {ProjectionData} from '../geo/projection/projection_data.ts';
+import type {BackendProgram} from '../render/backend_context.ts';
 
 export type DrawMode = WebGLRenderingContextBase['LINES'] | WebGLRenderingContextBase['TRIANGLES'] | WebGL2RenderingContext['LINE_STRIP'];
 
@@ -57,7 +58,7 @@ export type ProgramAttribute = {
  * @internal
  * A webgl program to execute in the GPU space
  */
-export class Program<Us extends UniformBindings> {
+export class Program<Us extends UniformBindings> implements BackendProgram {
     program: WebGLProgram;
     attributes: {[_: string]: ProgramAttribute};
     numAttributes: number;
@@ -261,7 +262,7 @@ export class Program<Us extends UniformBindings> {
                 context,
                 this,
                 layoutVertexBuffer,
-                configuration ? configuration.getPaintVertexBuffers() : [],
+                configuration ? configuration.getPaintVertexBuffers() as VertexBuffer[] : [],
                 indexBuffer,
                 segment.vertexOffset,
                 dynamicLayoutBuffer,

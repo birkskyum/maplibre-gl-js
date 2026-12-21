@@ -3,11 +3,10 @@ import potpack from 'potpack';
 import {RGBAImage} from '../util/image.ts';
 import {ImagePosition} from './image_atlas.ts';
 
-import type {Texture} from '../webgl/texture.ts';
+import type {BackendContext, BackendTexture} from './backend_context.ts';
 import type {ImageManager} from './image_manager.ts';
 import type {StyleImage} from '../style/style_image.ts';
 import type {CrossFaded} from '../style/properties.ts';
-import type {Context} from '../webgl/context.ts';
 import type {PotpackBox} from 'potpack';
 import type {ResolvedImage} from '@maplibre/maplibre-gl-style-spec';
 
@@ -38,7 +37,7 @@ export class PatternAtlas {
     private _imageManager: ImageManager;
     private _entries: Record<string, Pattern>;
     private _image: RGBAImage;
-    private _texture: Texture;
+    private _texture: BackendTexture;
     private _dirty: boolean;
 
     constructor(imageManager: ImageManager) {
@@ -105,7 +104,7 @@ export class PatternAtlas {
         return !imagePosA || !imagePosB;
     }
 
-    bind(context: Context): void {
+    bind(context: BackendContext): void {
         if (!this._texture) {
             this._texture = context.createTexture(this._image, 'rgba');
             this._dirty = false;
