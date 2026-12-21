@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>heatmap on globe with terrain</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+    <style>
+        body { margin: 0; display: flex; flex-direction: column; height: 100dvh; font: 14px system-ui; }
+        header { padding: 8px; }
+        main { display: flex; flex: 1; gap: 1px; min-height: 0; }
+        main > div { flex: 1; min-width: 0; }
+    </style>
+</head>
+<body>
+<header>
+    <select id="projection">
+        <option>globe</option>
+        <option>mercator</option>
+    </select>
+    <label><input type="checkbox" id="terrain" checked> Terrain</label>
+    <button id="reset">Reset</button>
+    Heatmap of mountain peaks, with a dot on each peak. Left: 6.23.1. Right: with the fix.
+</header>
+<main><div id="left"></div><div id="right"></div></main>
+<script type="module">
+    import * as release from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
+    import * as fix from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@d6705c48c537a8e4976f9a47e65d376aa66e9490/maplibre-gl.mjs';
+
+    const camera = {center: [7.72, 46.02], zoom: 10.6, pitch: 65, bearing: 160};
+    const options = {
+        ...camera,
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        maxPitch: 85
+    };
+    const left = new release.Map({...options, container: 'left'});
+    const right = new fix.Map({...options, container: 'right'});
+    window.maps = [left, right];
+    const projection = document.getElementById('projection');
+    const terrain = document.getElementById('terrain');
+
+    function update() {
+        for (const map of [left, right]) {
+            map.setProjection({type: projection.value});
+            map.setTerrain(terrain.checked ? {source: 'terrain'} : null);
+        }
+    }
+
+    let syncing = false;
+    function sync(from, to) {
+        if (syncing) return;
+        syncing = true;
+        to.jumpTo({center: from.getCenter().toArray(), zoom: from.getZoom(), bearing: from.getBearing(), pitch: from.getPitch()});
+        syncing = false;
+    }
+    left.on('move', () => sync(left, right));
+    right.on('move', () => sync(right, left));
+
+    await Promise.all([left.once('style.load'), right.once('style.load')]);
+    for (const map of [left, right]) {
+        const dem = {type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json'};
+        map.addSource('terrain', dem);
+        map.addSource('hillshade', dem);
+        const firstLabel = map.getStyle().layers.find(layer => layer.type === 'symbol').id;
+        map.addLayer({id: 'hillshade', type: 'hillshade', source: 'hillshade'}, firstLabel);
+        map.addLayer({
+            id: 'peaks-heatmap',
+            type: 'heatmap',
+            source: 'openmaptiles',
+            'source-layer': 'mountain_peak',
+            paint: {'heatmap-radius': 25}
+        });
+        map.addLayer({
+            id: 'peaks',
+            type: 'circle',
+            source: 'openmaptiles',
+            'source-layer': 'mountain_peak',
+            paint: {'circle-radius': 3}
+        });
+    }
+    update();
+    projection.onchange = terrain.onchange = update;
+    document.getElementById('reset').onclick = () => left.jumpTo(camera);
+</script>
+</body>
+</html>
