@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>fill-extrusion light on globe</title>
+    <title>fill-extrusion light distance on globe</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css">
     <style>
         body { margin: 0; display: flex; flex-direction: column; height: 100dvh; font: 14px system-ui; }
@@ -14,12 +14,11 @@
 </head>
 <body>
 <header>
-    <select id="scenario">
-        <option value="countries">Countries, globe</option>
-        <option value="buildings">Buildings, vertical-perspective</option>
-        <option value="mercator">Buildings, mercator</option>
+    <select id="projection">
+        <option>vertical-perspective</option>
+        <option>mercator</option>
     </select>
-    <label>Light distance <input type="range" id="distance" min="0" max="2" step="0.05"> <output id="value"></output></label>
+    <label>Light distance <input type="range" id="distance" min="0" max="2" step="0.05" value="1.15"> <output id="value">1.15</output></label>
     <button id="reset">Reset</button>
     Left: 6.23.1. Right: with the fix.
 </header>
@@ -28,84 +27,47 @@
     import * as release from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
     import * as fix from 'https://cdn.jsdelivr.net/gh/birkskyum/maplibre-gl-js@85fc14ac53524a13e22322b9575eccb88544f3d1/maplibre-gl.mjs';
 
-    const countries = {
-        version: 8,
-        projection: {type: 'globe'},
-        sources: {
-            countries: {type: 'vector', url: 'https://demotiles.maplibre.org/tiles/tiles.json'}
-        },
-        layers: [
-            {id: 'background', type: 'background', paint: {'background-color': '#a5c8e4'}},
-            {
-                id: 'countries',
-                type: 'fill-extrusion',
-                source: 'countries',
-                'source-layer': 'countries',
-                paint: {'fill-extrusion-color': '#e8a33d', 'fill-extrusion-height': 200000}
-            }
-        ]
+    const camera = {center: [-74.0102, 40.7072], zoom: 15.3, pitch: 60, bearing: 20};
+    const options = {
+        ...camera,
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        canvasContextAttributes: {antialias: true}
     };
-    const buildings = {
-        version: 8,
-        sources: {
-            openfreemap: {type: 'vector', url: 'https://tiles.openfreemap.org/planet'}
-        },
-        layers: [
-            {id: 'background', type: 'background', paint: {'background-color': '#a5c8e4'}},
-            {
-                id: 'buildings',
-                type: 'fill-extrusion',
-                source: 'openfreemap',
-                'source-layer': 'building',
-                filter: ['!', ['has', 'hide_3d']],
-                paint: {
-                    'fill-extrusion-color': '#e8a33d',
-                    'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 0],
-                    'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0]
-                }
-            }
-        ]
-    };
-    const manhattan = {center: [-74.0102, 40.7072], zoom: 15.3, pitch: 60, bearing: 20};
-    const scenarios = {
-        countries: {style: countries, camera: {center: [12, 42], zoom: 3.6, pitch: 50, bearing: 0}},
-        buildings: {style: {...buildings, projection: {type: 'vertical-perspective'}}, camera: manhattan},
-        mercator: {style: {...buildings, projection: {type: 'mercator'}}, camera: manhattan}
-    };
-
-    const scenario = document.getElementById('scenario');
+    const left = new release.Map({...options, container: 'left'});
+    const right = new fix.Map({...options, container: 'right'});
+    window.maps = [left, right];
+    const projection = document.getElementById('projection');
     const distance = document.getElementById('distance');
-    let maps = [];
+
+    function updateProjection() {
+        for (const map of [left, right]) map.setProjection({type: projection.value});
+    }
 
     function updateLight() {
         document.getElementById('value').value = distance.value;
-        for (const map of maps) map.setLight({position: [Number(distance.value), 210, 30]});
+        for (const map of [left, right]) map.setLight({position: [Number(distance.value), 210, 30]});
     }
 
-    function load() {
-        for (const map of maps) map.remove();
-        const {style, camera} = scenarios[scenario.value];
-        distance.value = 1.15;
-        document.getElementById('value').value = distance.value;
-        maps = [
-            new release.Map({container: 'left', style, ...camera, canvasContextAttributes: {antialias: true}}),
-            new fix.Map({container: 'right', style, ...camera, canvasContextAttributes: {antialias: true}})
-        ];
-        let syncing = false;
-        for (const [from, to] of [maps, [...maps].reverse()]) {
-            from.on('move', () => {
-                if (syncing) return;
-                syncing = true;
-                to.jumpTo({center: from.getCenter().toArray(), zoom: from.getZoom(), bearing: from.getBearing(), pitch: from.getPitch()});
-                syncing = false;
-            });
-        }
-        window.maps = maps;
+    let syncing = false;
+    function sync(from, to) {
+        if (syncing) return;
+        syncing = true;
+        to.jumpTo({center: from.getCenter().toArray(), zoom: from.getZoom(), bearing: from.getBearing(), pitch: from.getPitch()});
+        syncing = false;
     }
+    left.on('move', () => sync(left, right));
+    right.on('move', () => sync(right, left));
 
+    await Promise.all([left.once('style.load'), right.once('style.load')]);
+    updateProjection();
+    updateLight();
+    projection.onchange = updateProjection;
     distance.oninput = updateLight;
-    scenario.onchange = document.getElementById('reset').onclick = load;
-    load();
+    document.getElementById('reset').onclick = () => {
+        distance.value = 1.15;
+        updateLight();
+        left.jumpTo(camera);
+    };
 </script>
 </body>
 </html>
